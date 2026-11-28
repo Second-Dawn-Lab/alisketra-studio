@@ -4,3 +4,5 @@ target
 target-*
 pnpm-lock.yaml
 src-tauri/gen
+# Kept word for word as in the other Second Dawn apps
+CODE_OF_CONDUCT.md

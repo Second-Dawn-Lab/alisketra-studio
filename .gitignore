@@ -4,15 +4,8 @@ target/
 target-*/
 *.log
 
-# Tauri generates these on build
-src-tauri/gen/
-
 # Scratch folders (test instances, generated test data)
 _scratch*/
-
-# Projects and exports made while testing: "<Name>.alisketra/" folders and ".alisketra" / ".zip" files
-*.alisketra
-*.zip
 
 # Secrets, certificates and keys
 .env
@@ -27,14 +20,18 @@ _scratch*/
 *.dll
 *.msi
 *.dmg
+*.zip
 *.tar.gz
 *.7z
 
-# Editors
+# Local tooling
 .vs/
-.vscode/
+.vscode/*
+!.vscode/settings.json
+!.vscode/extensions.json
 .idea/
 *.swp
+.claude/settings.local.json
 
 # OS
 .DS_Store
@@ -43,3 +40,9 @@ Thumbs.db
 ehthumbs.db
 Desktop.ini
 $RECYCLE.BIN/
+
+# Tauri generates these on build
+src-tauri/gen/
+
+# Projects and exports made while testing: "<Name>.alisketra/" folders and ".alisketra" files
+*.alisketra

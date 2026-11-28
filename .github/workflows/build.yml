@@ -1,12 +1,14 @@
 name: Build
 
 # Runs the checks and builds the Windows installer and the macOS disk image. Both are kept as artifacts of the run
-# (Actions tab → the run → Artifacts). Nothing is code signed yet.
+# (Actions tab → the run → Artifacts). Nothing is released or code signed yet.
 on:
   push:
-    branches: [main]
+    branches:
+      - main
   pull_request:
-    branches: [main]
+    branches:
+      - main
   workflow_dispatch:
 
 permissions:
@@ -29,39 +31,36 @@ jobs:
             title: Windows
             platform: windows-x64
             bundles: nsis
-            installer: target/release/bundle/nsis/*.exe
+            installer: target/release/bundle/nsis/*-setup.exe
           - os: macos-latest # Apple Silicon
             title: macOS (Apple Silicon)
             platform: macos-arm64
             bundles: app,dmg
             installer: target/release/bundle/dmg/*.dmg
+    # The runner images have what the build needs (Visual Studio and the Windows SDK, Xcode's command line tools).
     runs-on: ${{ matrix.os }}
     timeout-minutes: 60
-    defaults:
-      run:
-        shell: bash
-        working-directory: alisketra-studio
     steps:
-      # The app and dawn-core are checked out side by side, as on a developer machine.
+      # alisketra-studio and dawn-core are checked out side by side, as on a developer machine.
       - uses: actions/checkout@v7
         with:
           path: alisketra-studio
-      - name: Read the pinned dawn-core version
-        id: dawn-core
+      - name: Read the pinned dawn-core ref
+        id: ref
+        shell: bash
+        run: echo "ref=$(grep -v '^#' alisketra-studio/dawn-core.ref | grep -v '^[[:space:]]*$' | head -n1 | tr -d '[:space:]')" >> "$GITHUB_OUTPUT"
+      # Without this, an empty file would silently build against dawn-core's default branch.
+      - name: Refuse an empty dawn-core.ref
+        if: steps.ref.outputs.ref == ''
+        shell: bash
         run: |
-          ref=$(grep -v '^#' dawn-core.ref | grep -v '^[[:space:]]*$' | head -n1 | tr -d '[:space:]')
-          if [ -z "$ref" ]; then
-            echo "::error::dawn-core.ref names no commit or tag"
-            exit 1
-          fi
-          echo "ref=$ref" >> "$GITHUB_OUTPUT"
-      # dawn-core is public, so no token is needed beyond the one every run has.
+          echo "::error title=dawn-core.ref is empty::Put a dawn-core commit SHA or tag in dawn-core.ref."
+          exit 1
       - uses: actions/checkout@v7
         with:
           repository: Second-Dawn-Lab/dawn-core
-          ref: ${{ steps.dawn-core.outputs.ref }}
+          ref: ${{ steps.ref.outputs.ref }}
           path: dawn-core
-
       - uses: pnpm/action-setup@v6
         with:
           package_json_file: alisketra-studio/package.json
@@ -74,30 +73,38 @@ jobs:
             dawn-core/pnpm-lock.yaml
       - uses: dtolnay/rust-toolchain@stable
         with:
-          components: clippy
+          components: clippy, rustfmt
       - uses: Swatinem/rust-cache@v2
         with:
           workspaces: alisketra-studio
+          shared-key: ${{ matrix.platform }}-alisketra-studio
           cache-on-failure: true
-
-      - name: Install dawn-core packages
-        run: pnpm install --frozen-lockfile
+      - run: pnpm install --frozen-lockfile
         working-directory: dawn-core
-      - name: Install app packages
-        run: pnpm install --frozen-lockfile
-
-      - run: pnpm typecheck
+      - run: pnpm install --frozen-lockfile
+        working-directory: alisketra-studio
       - run: pnpm lint
+        working-directory: alisketra-studio
+      - run: pnpm typecheck
+        working-directory: alisketra-studio
       - run: pnpm test
-      # The Rust crate embeds the front end, so it is built before cargo runs.
+        working-directory: alisketra-studio
+      # The Tauri crate embeds the frontend, so it must be built before cargo runs.
       - run: pnpm build
-      - run: cargo test -p alisketra-studio
-      - run: cargo clippy -p alisketra-studio --all-targets -- -D warnings
-      - run: pnpm tauri build --bundles ${{ matrix.bundles }}
-
+        working-directory: alisketra-studio
+      - run: cargo fmt -p alisketra-studio --check
+        working-directory: alisketra-studio
+      - run: cargo clippy --workspace --all-targets -- -D warnings
+        working-directory: alisketra-studio
+      - run: cargo test --workspace
+        working-directory: alisketra-studio
+      - name: Build the app and its installer
+        working-directory: alisketra-studio
+        run: pnpm tauri build --bundles ${{ matrix.bundles }}
       # For a pull request, the commit of the branch, not the temporary merge commit.
       - name: Short commit id
         id: commit
+        shell: bash
         env:
           SHA: ${{ github.event.pull_request.head.sha || github.sha }}
         run: echo "short=${SHA:0:7}" >> "$GITHUB_OUTPUT"
