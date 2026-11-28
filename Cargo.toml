@@ -1,0 +1,23 @@
+# Alisketra Studio is its own Cargo workspace. The shared crate comes from the sibling dawn-core repository
+# (see src-tauri/Cargo.toml); clone it next to this folder: ../dawn-core
+[workspace]
+resolver = "2"
+members = ["src-tauri"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+
+# Debug information of our own crate: only what a backtrace needs. Keeps the build folder small.
+[profile.dev]
+debug = "line-tables-only"
+
+[profile.dev.package."*"]
+opt-level = 2
+debug = false
+
+[workspace.dependencies]
+anyhow = "1"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"

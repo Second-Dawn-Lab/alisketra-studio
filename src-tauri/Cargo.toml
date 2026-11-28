@@ -1,0 +1,28 @@
+[package]
+name = "alisketra-studio"
+description = "Alisketra Studio: narrated, frame-style animated series and reels"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[lib]
+name = "alisketra_studio_lib"
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = [] }
+tauri-plugin-dialog = "2"
+# A second launch focuses the running window: two copies would write the same settings file.
+tauri-plugin-single-instance = "2"
+serde.workspace = true
+serde_json.workspace = true
+anyhow.workspace = true
+# Shared Second Dawn code: the app data folder and atomic JSON files.
+dawn-core = { path = "../../dawn-core/crates/dawn-core" }
+# SQLite compiled into the app, the same on Windows and macOS.
+rusqlite = { version = "0.37", features = ["bundled"] }
+# Project export and import.
+zip = { version = "2", default-features = false, features = ["deflate"] }
+percent-encoding = "2"

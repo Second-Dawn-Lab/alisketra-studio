@@ -1,0 +1,12 @@
+{
+  // The Node side: the adapter that runs the data layer outside the app, and the tests. No DOM, no React.
+  "extends": "../dawn-core/tsconfig.base.json",
+  "compilerOptions": {
+    "lib": ["ES2023"],
+    "types": ["node"],
+    "allowImportingTsExtensions": true,
+    "erasableSyntaxOnly": true,
+    "verbatimModuleSyntax": true
+  },
+  "include": ["node", "tests", "src/data"]
+}

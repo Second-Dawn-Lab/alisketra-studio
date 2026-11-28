@@ -1,0 +1,132 @@
+/* Theme tokens. Every colour and font in the app comes from here, so a theme change is instant.
+   Dark is the default. "Light" is the sketchbook. "Auto" (no data-theme attribute) follows the system. */
+
+:root {
+  --font-heading: "Caveat Variable", cursive;
+  --font-body: "Nunito Variable", "Segoe UI", system-ui, sans-serif;
+
+  --accent: #e8a93a;
+  --accent-hover: #f2ba55;
+  --on-accent: #1a1408;
+  --scarf: #c2413a;
+  --success: #8fcb9f;
+
+  --radius: 12px;
+  --radius-sm: 8px;
+}
+
+:root,
+:root[data-theme="dark"] {
+  color-scheme: dark;
+
+  /* Chrome: top bar, left menu, tabs, side chat */
+  --chrome: #111a2e;
+  --chrome-raised: #1f2a47;
+  --chrome-line: #2b385c;
+  --chrome-text: #ece8e0;
+  --chrome-text-2: #9aa5bf;
+
+  /* Work areas behind images stay neutral grey, never navy. */
+  --work: #242424;
+  --card: #2f2f2f;
+  --card-2: #383838;
+  --line: #3d3d3d;
+  --line-strong: #525252;
+  --text: #ece8e0;
+  --text-2: #9aa5bf;
+  --image-bg: #1b1b1b;
+
+  --accent-soft: rgba(232, 169, 58, 0.16);
+  --accent-text: #e8a93a;
+  --danger-text: #f0a08f;
+  --danger-soft: rgba(194, 65, 58, 0.22);
+  --success-text: #8fcb9f;
+  --success-soft: rgba(143, 203, 159, 0.15);
+
+  --shadow: 0 2px 8px rgba(0, 0, 0, 0.35);
+}
+
+:root[data-theme="light"] {
+  color-scheme: light;
+
+  --chrome: #efe5d0;
+  --chrome-raised: #fffdf8;
+  --chrome-line: #d3c5a8;
+  --chrome-text: #2b2620;
+  --chrome-text-2: #635947;
+
+  --work: #f7f1e4;
+  --card: #fffdf8;
+  --card-2: #f1e9d7;
+  --line: #ddd2bb;
+  --line-strong: #a99c82;
+  --text: #2b2620;
+  --text-2: #635947;
+  --image-bg: #e4e1da;
+
+  --accent-soft: rgba(232, 169, 58, 0.28);
+  --accent-text: #7a5208;
+  --danger-text: #a8322c;
+  --danger-soft: rgba(194, 65, 58, 0.13);
+  --success-text: #2c6a3d;
+  --success-soft: rgba(143, 203, 159, 0.35);
+
+  --shadow: 0 2px 6px rgba(43, 38, 32, 0.12);
+}
+
+/* "Auto" on a light system: the same values as the light theme above. */
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme]) {
+    color-scheme: light;
+
+    --chrome: #efe5d0;
+    --chrome-raised: #fffdf8;
+    --chrome-line: #d3c5a8;
+    --chrome-text: #2b2620;
+    --chrome-text-2: #635947;
+
+    --work: #f7f1e4;
+    --card: #fffdf8;
+    --card-2: #f1e9d7;
+    --line: #ddd2bb;
+    --line-strong: #a99c82;
+    --text: #2b2620;
+    --text-2: #635947;
+    --image-bg: #e4e1da;
+
+    --accent-soft: rgba(232, 169, 58, 0.28);
+    --accent-text: #7a5208;
+    --danger-text: #a8322c;
+    --danger-soft: rgba(194, 65, 58, 0.13);
+    --success-text: #2c6a3d;
+    --success-soft: rgba(143, 203, 159, 0.35);
+
+    --shadow: 0 2px 6px rgba(43, 38, 32, 0.12);
+  }
+}
+
+/* The shared Second Dawn components (@seconddawn/ui), dressed in these tokens.
+   The repeated :root outranks the shared stylesheet's own light and dark rules. */
+:root:root:root {
+  --dw-brand: var(--accent);
+  --dw-brand-hover: var(--accent-hover);
+  --dw-brand-soft: var(--accent-soft);
+  --dw-brand-text: var(--accent-text);
+  --dw-on-brand: var(--on-accent);
+  --dw-bg: var(--work);
+  --dw-surface: var(--card);
+  --dw-surface-2: var(--card-2);
+  --dw-border: var(--line);
+  --dw-border-strong: var(--line-strong);
+  --dw-text: var(--text);
+  --dw-text-2: var(--text-2);
+  --dw-text-3: var(--text-2);
+  --dw-danger: var(--danger-text);
+  --dw-danger-soft: var(--danger-soft);
+  --dw-success: var(--success-text);
+  --dw-success-soft: var(--success-soft);
+  --dw-radius: var(--radius);
+  --dw-radius-sm: var(--radius-sm);
+  --dw-font: var(--font-body);
+  --dw-focus: 0 0 0 3px rgba(232, 169, 58, 0.55);
+}
