@@ -3,15 +3,17 @@
 use std::fs::{self, File};
 use std::io::{self, Read, Write};
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicU32, Ordering};
 
 use anyhow::{anyhow, bail, Context, Result};
 use zip::write::SimpleFileOptions;
 use zip::{CompressionMethod, ZipArchive, ZipWriter};
 
-use crate::paths;
+use crate::{db, paths};
 
 const DB: &str = "project.db";
 const MAX_ENTRIES: usize = 100_000;
+const MAX_DB: u64 = 1024 * 1024 * 1024;
 /// More than any real project; stops a zip that unpacks without end.
 const MAX_UNPACKED: u64 = 20 * 1024 * 1024 * 1024;
 
@@ -24,6 +26,10 @@ pub fn export(
 ) -> Result<()> {
     if zip_path.starts_with(root) {
         bail!("Save the export outside the project folder.");
+    }
+    // Project folders and export files share the ".alisketra" ending, and one place cannot hold both under one name.
+    if zip_path.is_dir() {
+        bail!("A folder with this name is already there (probably a project folder). Choose another name or place.");
     }
     let folder = root
         .file_name()
@@ -116,18 +122,48 @@ fn project_prefix(names: &[String]) -> Result<String> {
     }
 }
 
-/// Unpacks a project zip into a new folder inside `parent` and returns that folder. Only project.db and files under
-/// assets/ are taken; anything that tries to leave the folder is ignored.
-pub fn import(zip_path: &Path, parent: &Path) -> Result<PathBuf> {
+/// A zip with its project located inside it.
+fn open_project_zip(zip_path: &Path) -> Result<(ZipArchive<File>, String)> {
     let file =
         File::open(zip_path).with_context(|| format!("Could not read {}", zip_path.display()))?;
-    let mut zip =
-        ZipArchive::new(file).map_err(|e| anyhow!("This is not a readable zip file ({e})."))?;
+    let zip = ZipArchive::new(file)
+        .map_err(|e| anyhow!("This file is damaged or is not an Alisketra project ({e})."))?;
     if zip.len() > MAX_ENTRIES {
         bail!("This zip has too many files to be a project.");
     }
     let names: Vec<String> = zip.file_names().map(String::from).collect();
     let prefix = project_prefix(&names)?;
+    Ok((zip, prefix))
+}
+
+/// The id of the project in an export file: what tells whether the user already has this project.
+pub fn project_id(zip_path: &Path) -> Result<String> {
+    static NEXT: AtomicU32 = AtomicU32::new(0);
+    let (mut zip, prefix) = open_project_zip(zip_path)?;
+    let copy = std::env::temp_dir().join(format!(
+        "alisketra-peek-{}-{}.db",
+        std::process::id(),
+        NEXT.fetch_add(1, Ordering::Relaxed)
+    ));
+    let result = (|| -> Result<String> {
+        let mut entry = zip.by_name(&format!("{prefix}{DB}"))?;
+        let mut file = File::create(&copy)?;
+        if io::copy(&mut (&mut entry).take(MAX_DB + 1), &mut file)? > MAX_DB {
+            bail!("The database in this file is too large to be a project.");
+        }
+        drop(file);
+        db::connect(&copy, false)?
+            .query_row("SELECT id FROM project LIMIT 1", [], |row| row.get(0))
+            .context("This file does not contain an Alisketra project.")
+    })();
+    let _ = fs::remove_file(&copy);
+    result
+}
+
+/// Unpacks a project zip into a new folder inside `parent` and returns that folder. Only project.db and files under
+/// assets/ are taken; anything that tries to leave the folder is ignored.
+pub fn import(zip_path: &Path, parent: &Path) -> Result<PathBuf> {
+    let (mut zip, prefix) = open_project_zip(zip_path)?;
 
     let from_prefix = prefix.trim_end_matches('/');
     let name = if from_prefix.is_empty() {
@@ -227,6 +263,48 @@ mod tests {
         }
         assert_eq!(fs::read_to_string(first.join(DB)).unwrap(), "database");
         assert!(!first.join("stray.txt").exists());
+    }
+
+    #[test]
+    fn an_export_onto_a_folder_is_refused_and_leaves_it_alone() {
+        let dir = crate::testdir::new("zip-onto-folder");
+        let root = dir.join("Show.alisketra");
+        let other = dir.join("exports").join("Show.alisketra");
+        fs::create_dir_all(&root).unwrap();
+        fs::create_dir_all(other.join("assets")).unwrap();
+        let error = export(&root, &other, |copy| Ok(fs::write(copy, "db")?)).unwrap_err();
+        assert!(error.to_string().contains("folder with this name"));
+        assert!(other.join("assets").is_dir());
+    }
+
+    #[test]
+    fn both_file_endings_hold_the_same_and_name_their_project() {
+        let dir = crate::testdir::new("zip-formats");
+        let root = dir.join("Show.alisketra");
+        fs::create_dir_all(root.join("assets")).unwrap();
+        fs::write(root.join("assets/a.png"), "picture").unwrap();
+        let database = |copy: &Path| -> Result<()> {
+            let connection = db::connect(copy, true)?;
+            connection.execute_batch(
+                "CREATE TABLE project (id TEXT); INSERT INTO project VALUES ('abc-123');",
+            )?;
+            Ok(())
+        };
+        fs::create_dir_all(dir.join("exports")).unwrap();
+        let own = dir.join("exports/Show.alisketra");
+        let plain = dir.join("exports/Show.zip");
+        export(&root, &own, database).unwrap();
+        export(&root, &plain, database).unwrap();
+        for file in [&own, &plain] {
+            assert_eq!(project_id(file).unwrap(), "abc-123");
+            let imported = import(file, &dir.join("imports")).unwrap();
+            assert_eq!(
+                fs::read_to_string(imported.join("assets/a.png")).unwrap(),
+                "picture"
+            );
+        }
+        write_zip(&dir.join("junk.zip"), &[("project.db", "not a database")]);
+        assert!(project_id(&dir.join("junk.zip")).is_err());
     }
 
     #[test]

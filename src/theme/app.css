@@ -12,7 +12,7 @@ h2,
 .empty__line,
 .sidenav__title,
 .episode__title,
-.brand span {
+.brand__name {
   font-family: var(--font-heading);
   font-weight: 700;
   line-height: 1.1;
@@ -151,7 +151,7 @@ textarea {
   background: none;
   cursor: pointer;
 }
-.brand span {
+.brand__name {
   font-size: 24px;
   white-space: nowrap;
 }
@@ -282,6 +282,37 @@ textarea {
 }
 .mascot {
   flex: none;
+}
+
+/* Only the logo of the current theme shows. */
+.logo {
+  display: block;
+  flex: none;
+}
+.logo img {
+  display: block;
+}
+.logo img.logo__light {
+  display: none;
+}
+:root[data-theme="light"] .logo img.logo__light {
+  display: block;
+}
+:root[data-theme="light"] .logo img.logo__dark {
+  display: none;
+}
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme]) .logo img.logo__light {
+    display: block;
+  }
+  :root:not([data-theme]) .logo img.logo__dark {
+    display: none;
+  }
+}
+.home-title {
+  display: flex;
+  align-items: center;
+  gap: 16px;
 }
 
 /* --- Pages --------------------------------------------------------------- */
@@ -1425,7 +1456,7 @@ input[type="text"].title-input {
   .shot-panel {
     width: 270px;
   }
-  .topbar .brand span {
+  .topbar .brand__name {
     display: none;
   }
 }

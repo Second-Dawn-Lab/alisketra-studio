@@ -54,6 +54,8 @@ export interface Host {
   /** Removes a project folder that this app has just created and could not finish. */
   discardProjectFolder(path: string): Promise<void>;
   exportProject(projectPath: string, zipPath: string): Promise<void>;
+  /** The id of the project inside an export file (.alisketra or .zip). */
+  archiveProjectId(archivePath: string): Promise<string>;
   /** Unpacks a project zip into `parentDir` and returns the new project folder. */
   importProject(zipPath: string, parentDir: string): Promise<string>;
   defaultProjectsDir(): Promise<string>;

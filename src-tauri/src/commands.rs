@@ -12,6 +12,8 @@ use serde_json::{Map, Value};
 use tauri::{AppHandle, Manager, State};
 
 use crate::db::{Statement, Workspaces};
+use crate::open::{OpenRequest, OpenRequests};
+use crate::quit::Quit;
 use crate::{archive, paths};
 
 const APP: &str = "alisketra-studio";
@@ -259,4 +261,31 @@ pub fn project_import(
     let path = archive::import(Path::new(&zip_path), Path::new(&parent)).map_err(show)?;
     state.remember(&path);
     text(&path)
+}
+
+/// The id of the project inside an export file, without unpacking the whole file.
+#[tauri::command(async)]
+pub fn project_archive_id(path: String) -> CmdResult<String> {
+    archive::project_id(Path::new(&path)).map_err(show)
+}
+
+// --- Opening files and quitting ----------------------------------------------
+
+/// The files the system asked to open since the last call.
+#[tauri::command]
+pub fn take_open_requests(requests: State<'_, OpenRequests>) -> Vec<OpenRequest> {
+    requests.take()
+}
+
+/// The web view has received a quit request and is saving.
+#[tauri::command]
+pub fn quit_answer(quit: State<'_, Quit>) {
+    quit.answer();
+}
+
+/// Everything is saved (or the user chose to leave anyway).
+#[tauri::command]
+pub fn quit_now(app: AppHandle, quit: State<'_, Quit>) {
+    quit.allow();
+    app.exit(0);
 }

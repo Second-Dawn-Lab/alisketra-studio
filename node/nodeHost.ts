@@ -121,6 +121,9 @@ export function createNodeHost(appDir: string): NodeHost {
     importProject: async () => {
       throw new Error("Import is only available in the app.");
     },
+    archiveProjectId: async () => {
+      throw new Error("Reading export files is only available in the app.");
+    },
     defaultProjectsDir: async () => join(appDir, "projects"),
     dispose() {
       for (const entry of open.values()) entry.close();

@@ -4,7 +4,7 @@ import { cpSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { TestContext } from "node:test";
-import { createNodeHost, type NodeHost } from "../node/nodeHost.ts";
+import { createNodeHost, openNodeDatabase, type NodeHost } from "../node/nodeHost.ts";
 
 export interface TestEnv {
   root: string;
@@ -23,6 +23,14 @@ export function testEnv(t: TestContext): TestEnv {
     const target = join(parent, "Imported.alisketra");
     cpSync(zip, target, { recursive: true });
     return target;
+  };
+  host.archiveProjectId = async (archive) => {
+    const db = openNodeDatabase(join(archive, "project.db"));
+    try {
+      return (await db.select<{ id: string }>("SELECT id FROM project"))[0].id;
+    } finally {
+      db.close();
+    }
   };
   const hosts = [host];
   const newHost = (appDir: string) => {

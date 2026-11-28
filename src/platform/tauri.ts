@@ -2,9 +2,17 @@
 // commands in src-tauri, and offers file pickers and window functions.
 
 import { convertFileSrc, invoke } from "@tauri-apps/api/core";
+import { listen } from "@tauri-apps/api/event";
+import { downloadDir, join } from "@tauri-apps/api/path";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { open, save } from "@tauri-apps/plugin-dialog";
 import type { Database, Host, Statement, Workspace } from "../data/database.ts";
+import {
+  EXPORT_FORMATS,
+  exportFileName,
+  IMPORT_EXTENSIONS,
+  type ExportFormat,
+} from "../data/exportFormats.ts";
 import { PROJECT_SUFFIX, safeFolderName } from "../data/naming.ts";
 import { sanitizeSettings, type AppSettings, type ThemeChoice } from "../data/settings.ts";
 import { IMAGE_EXTENSIONS } from "../data/util.ts";
@@ -57,6 +65,7 @@ export const tauriHost: Host = {
   discardProjectFolder: (path) => invoke("project_discard_folder", { path }),
   exportProject: (projectPath, zipPath) => invoke("project_export", { root: projectPath, zipPath }),
   importProject: (zipPath, parentDir) => invoke("project_import", { zipPath, parent: parentDir }),
+  archiveProjectId: (path) => invoke("project_archive_id", { path }),
   defaultProjectsDir: () => invoke("default_projects_dir"),
 };
 
@@ -118,21 +127,32 @@ export const pickProjectFolder = async (defaultPath: string): Promise<string | n
 export const pickFolder = async (title: string, defaultPath: string): Promise<string | null> =>
   single(await open({ title, directory: true, defaultPath }));
 
-export const pickImportZip = async (): Promise<string | null> =>
+export const pickImportFile = async (): Promise<string | null> =>
   single(
     await open({
-      title: "Import a project zip",
+      title: "Import a project",
       multiple: false,
-      filters: [{ name: "Zip", extensions: ["zip"] }],
+      filters: [{ name: "Alisketra project or zip", extensions: [...IMPORT_EXTENSIONS] }],
     }),
   );
 
-export const pickExportZip = (projectName: string): Promise<string | null> =>
-  save({
+export async function pickExportFile(
+  projectName: string,
+  format: ExportFormat,
+): Promise<string | null> {
+  const name = exportFileName(projectName, format);
+  // Downloads, not the projects folder: a project folder there has the same name as an ".alisketra" export.
+  const defaultPath = await downloadDir()
+    .then((dir) => join(dir, name))
+    .catch(() => name);
+  return save({
     title: "Export project",
-    defaultPath: `${safeFolderName(projectName)}${PROJECT_SUFFIX}.zip`,
-    filters: [{ name: "Zip", extensions: ["zip"] }],
+    defaultPath,
+    filters: [
+      { name: EXPORT_FORMATS.find((f) => f.value === format)!.label, extensions: [format] },
+    ],
   });
+}
 
 // --- Window -----------------------------------------------------------------
 
@@ -147,6 +167,46 @@ export function setWindowTheme(theme: ThemeChoice): void {
 export function onWindowClose(beforeClose: () => Promise<boolean>): () => void {
   const unlisten = getCurrentWindow().onCloseRequested(async (event) => {
     if (!(await beforeClose())) event.preventDefault();
+  });
+  return () => void unlisten.then((stop) => stop());
+}
+
+// --- Requests from the system -----------------------------------------------
+
+/** A project file (to import) or project folder (to open) that the system asked the app to open. */
+export interface OpenRequest {
+  path: string;
+  folder: boolean;
+}
+
+/**
+ * Hands every file the system asks to open to `handle`: those that started the app and those that arrive later.
+ */
+export function onOpenRequest(handle: (request: OpenRequest) => void): () => void {
+  const take = async () => {
+    for (const request of await invoke<OpenRequest[]>("take_open_requests")) handle(request);
+  };
+  // Listen first, then look: nothing can arrive in between and be missed.
+  const unlisten = listen("open-requested", () => void take());
+  void unlisten.then(take);
+  return () => void unlisten.then((stop) => stop());
+}
+
+/**
+ * Runs `beforeQuit` when the system asks the app to quit (Cmd+Q on macOS) and quits unless it resolves to `false`.
+ */
+export function onQuitRequest(beforeQuit: () => Promise<boolean>): () => void {
+  let busy = false;
+  const unlisten = listen("quit-requested", async () => {
+    // The backend waits for this answer; without it, it quits after a few seconds.
+    await invoke("quit_answer");
+    if (busy) return;
+    busy = true;
+    try {
+      if (await beforeQuit()) await invoke("quit_now");
+    } finally {
+      busy = false;
+    }
   });
   return () => void unlisten.then((stop) => stop());
 }

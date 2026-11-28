@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <!-- macOS only. Tauri merges this into the app's Info.plist, where it replaces the document types generated from
+       bundle.fileAssociations in tauri.conf.json: the only difference is that .alisketra files get the app's icon.
+       Keep the two in step (a test in src/paths.rs checks it). -->
+  <key>CFBundleDocumentTypes</key>
+  <array>
+    <dict>
+      <key>CFBundleTypeExtensions</key>
+      <array>
+        <string>alisketra</string>
+      </array>
+      <key>LSItemContentTypes</key>
+      <array>
+        <string>lab.seconddawn.alisketra-studio.project</string>
+      </array>
+      <key>CFBundleTypeName</key>
+      <string>AlisketraStudio.Project</string>
+      <key>CFBundleTypeRole</key>
+      <string>Editor</string>
+      <key>LSHandlerRank</key>
+      <string>Owner</string>
+      <key>CFBundleTypeIconFile</key>
+      <string>icon.icns</string>
+    </dict>
+  </array>
+</dict>
+</plist>

@@ -4,6 +4,7 @@ import { Button } from "@seconddawn/ui";
 import { useEffect, useState } from "react";
 import { useApp } from "../app/context.ts";
 import { message } from "../app/hooks.ts";
+import { Logo } from "../components/Logo.tsx";
 import { Mascot } from "../components/Mascot.tsx";
 import { readProjectSummary, type ProjectSummary } from "../data/services/projects.ts";
 import { removeRecent } from "../data/settings.ts";
@@ -44,7 +45,7 @@ export function Home() {
     const yes = await app.confirm({
       title: `Remove "${item.name}" from the list?`,
       message:
-        "The project folder stays on your computer. You can open it again with “Open project file”.",
+        "The project folder stays on your computer. You can open it again with “Open project folder”.",
       confirmLabel: "Remove from list",
     });
     if (yes)
@@ -54,13 +55,16 @@ export function Home() {
   return (
     <main className="page page--wide">
       <header className="page-header">
-        <div>
-          <h1>Your projects</h1>
-          <p className="muted">Pick up where you left off, or start something new.</p>
+        <div className="home-title">
+          <Logo size={76} />
+          <div>
+            <h1>Your projects</h1>
+            <p className="muted">Pick up where you left off, or start something new.</p>
+          </div>
         </div>
         <div className="page-header__actions">
           <Button onClick={() => void app.openProjectDialog()} disabled={app.busy}>
-            Open project file
+            Open project folder
           </Button>
           <Button onClick={() => void app.importDialog()} disabled={app.busy}>
             Import

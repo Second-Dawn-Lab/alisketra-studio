@@ -1,29 +1,40 @@
-//! Alisketra Studio backend: settings, the SQLite bridge, asset files and project zips.
+//! Alisketra Studio backend: settings, the SQLite bridge, asset files and project zips; opening project files from
+//! the system, and quitting only after the web view has saved.
 
 mod archive;
 mod assets;
 mod commands;
 mod db;
+mod menu;
+mod open;
 mod paths;
+mod quit;
 #[cfg(test)]
 mod testdir;
 
-use tauri::Manager;
+use std::path::Path;
+
+use tauri::{Manager, RunEvent};
 
 use commands::AppState;
 
 pub fn run() {
-    tauri::Builder::default()
-        // Must be registered first: a second launch just brings the running window forward.
-        .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
-            if let Some(window) = app.get_webview_window("main") {
-                let _ = window.unminimize();
-                let _ = window.show();
-                let _ = window.set_focus();
-            }
+    let requests = open::OpenRequests::default();
+    // Windows: a double-clicked file arrives as an argument of the first start. (On macOS there are none here.)
+    if let Ok(working_dir) = std::env::current_dir() {
+        requests.push(open::from_args(std::env::args_os(), &working_dir));
+    }
+
+    let mut builder = tauri::Builder::default()
+        // Must be registered first: a second start hands its files to the running window and ends.
+        .plugin(tauri_plugin_single_instance::init(|app, args, cwd| {
+            open::receive(app, open::from_args(args, Path::new(&cwd)));
+            open::show_window(app);
         }))
         .plugin(tauri_plugin_dialog::init())
         .manage(AppState::default())
+        .manage(requests)
+        .manage(quit::Quit::default())
         .register_asynchronous_uri_scheme_protocol(assets::SCHEME, |context, request, responder| {
             let app = context.app_handle().clone();
             std::thread::spawn(move || {
@@ -49,7 +60,38 @@ pub fn run() {
             commands::project_discard_folder,
             commands::project_export,
             commands::project_import,
-        ])
-        .run(tauri::generate_context!())
-        .expect("error while running Alisketra Studio");
+            commands::project_archive_id,
+            commands::take_open_requests,
+            commands::quit_answer,
+            commands::quit_now,
+        ]);
+    // macOS only: a menu bar whose Quit saves first. Windows has no menu bar.
+    if cfg!(target_os = "macos") {
+        builder = builder.menu(menu::build).on_menu_event(|app, event| {
+            if event.id() == menu::QUIT {
+                quit::request(app);
+            }
+        });
+    }
+
+    builder
+        .build(tauri::generate_context!())
+        .expect("error while starting Alisketra Studio")
+        .run(|app, event| match event {
+            RunEvent::ExitRequested { api, .. } if quit::holds_exit(app) => {
+                api.prevent_exit();
+                quit::request(app);
+            }
+            // macOS: files double-clicked in Finder, at the first start too.
+            #[cfg(target_os = "macos")]
+            RunEvent::Opened { urls } => {
+                let requests = urls
+                    .iter()
+                    .filter_map(|url| url.to_file_path().ok())
+                    .filter_map(|path| open::request_for(&path))
+                    .collect();
+                open::receive(app, requests);
+            }
+            _ => {}
+        });
 }

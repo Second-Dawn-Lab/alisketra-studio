@@ -1,9 +1,10 @@
 // App state: settings, the open project, navigation, autosave, dialogs and the actions that change which project is open.
 
-import { Button, Dialog } from "@seconddawn/ui";
-import { applyTheme } from "@seconddawn/ui";
+import { applyTheme, Button } from "@seconddawn/ui";
 import { useSettings, type SettingsStore } from "@seconddawn/settings";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { ExportDialog, QuestionDialog, type Question } from "../components/Dialogs.tsx";
+import type { ExportFormat } from "../data/exportFormats.ts";
 import { listEpisodes } from "../data/repo/episodes.ts";
 import { SaveQueue } from "../data/saveQueue.ts";
 import { createExampleProject } from "../data/services/example.ts";
@@ -12,12 +13,15 @@ import type { OpenProject } from "../data/services/projects.ts";
 import { addRecent, type AppSettings } from "../data/settings.ts";
 import { hasSeasons, type NewProjectInput } from "../data/wizard.ts";
 import {
+  onOpenRequest,
+  onQuitRequest,
   onWindowClose,
-  pickExportZip,
-  pickImportZip,
+  pickExportFile,
+  pickImportFile,
   pickProjectFolder,
   setWindowTheme,
   tauriHost as host,
+  type OpenRequest,
 } from "../platform/tauri.ts";
 import {
   AppContext,
@@ -37,6 +41,8 @@ interface Toast {
 
 export const saver = new SaveQueue();
 
+const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
 export function AppProvider(props: {
   store: SettingsStore<AppSettings>;
   flushSettings: () => Promise<unknown>;
@@ -47,9 +53,11 @@ export function AppProvider(props: {
   const [project, setProject] = useState<OpenProject | null>(null);
   const [busy, setBusy] = useState(false);
   const [toasts, setToasts] = useState<Toast[]>([]);
-  const [asking, setAsking] = useState<
-    (ConfirmOptions & { answer: (yes: boolean) => void }) | null
-  >(null);
+  const [asking, setAsking] = useState<(Question & { id: number }) | null>(null);
+  const [exporting, setExporting] = useState(false);
+  // Answers the open question; `null` while none is open.
+  const answer = useRef<((value: string | null) => void) | null>(null);
+  const questions = useRef(0);
   const [chat, setChat] = useState<ChatMessage[]>([]);
   const projectRef = useRef<OpenProject | null>(null);
   const beforeSettings = useRef<Route>({ screen: "home" });
@@ -61,18 +69,32 @@ export function AppProvider(props: {
     setTimeout(() => setToasts((list) => list.filter((t) => t.id !== id)), action ? 8000 : 5000);
   }, []);
 
+  /** One question at a time: a newer one closes the one that is open. */
+  const ask = useCallback((question: Question) => {
+    answer.current?.(null);
+    return new Promise<string | null>((resolve) => {
+      answer.current = (value) => {
+        answer.current = null;
+        setAsking(null);
+        resolve(value);
+      };
+      setAsking({ ...question, id: ++questions.current });
+    });
+  }, []);
+
   const confirm = useCallback(
-    (options: ConfirmOptions) =>
-      new Promise<boolean>((resolve) => {
-        setAsking({
-          ...options,
-          answer: (yes) => {
-            setAsking(null);
-            resolve(yes);
-          },
-        });
-      }),
-    [],
+    async (options: ConfirmOptions) => {
+      const picked = await ask({
+        title: options.title,
+        message: options.message,
+        choices: [
+          { value: "no", label: "Cancel" },
+          { value: "yes", label: options.confirmLabel, tone: "delete" },
+        ],
+      });
+      return picked === "yes";
+    },
+    [ask],
   );
 
   const patchSettings = useCallback(
@@ -201,25 +223,79 @@ export function AppProvider(props: {
   }, [openProjectPath, projectsDir]);
 
   const importDialog = useCallback(async () => {
-    const zip = await pickImportZip();
-    if (!zip) return;
+    const file = await pickImportFile();
+    if (!file) return;
     await exclusive("Could not import", async () => {
-      await show(await projects.importProject(host, zip, await projectsDir()));
+      await show(await projects.importProject(host, file, await projectsDir()));
       toast("Project imported");
     });
   }, [exclusive, projectsDir, show, toast]);
 
+  /** Asks for the format; `exportAs` goes on from there. */
   const exportDialog = useCallback(async () => {
-    const current = projectRef.current;
-    if (!current) return;
-    const zip = await pickExportZip(current.project.name);
-    if (!zip) return;
-    await exclusive("Could not export", async () => {
-      // Through the queue, so that no change lands in the middle of the export.
-      await saver.now(() => projects.exportProject(host, current, zip));
-      toast(`Exported to ${zip}`);
-    });
-  }, [exclusive, toast]);
+    if (projectRef.current) setExporting(true);
+  }, []);
+
+  const exportAs = useCallback(
+    async (format: ExportFormat) => {
+      setExporting(false);
+      const current = projectRef.current;
+      if (!current) return;
+      const file = await pickExportFile(current.project.name, format);
+      if (!file) return;
+      await exclusive("Could not export", async () => {
+        // Through the queue, so that no change lands in the middle of the export.
+        await saver.now(() => projects.exportProject(host, current, file));
+        toast(`Exported to ${file}`);
+      });
+    },
+    [exclusive, toast],
+  );
+
+  /** A double-clicked file: imported the first time; later the user may rather have the project they already have. */
+  const openRequested = useCallback(
+    async (request: OpenRequest) => {
+      // Wait for a project action or a question that is under way.
+      while (working.current || answer.current) await pause(150);
+      setExporting(false);
+      if (request.folder) return openProjectPath(request.path);
+      await exclusive("Could not open the file", async () => {
+        const recent = props.store.getState().recentProjects.map((r) => r.path);
+        const mine = await projects.findImportedCopy(host, request.path, recent);
+        const picked = !mine
+          ? "import"
+          : await ask({
+              title: "You already have this project",
+              message: `Yours is in ${mine}. The file may be older or newer than yours. Importing it makes a second copy and leaves yours as it is.`,
+              choices: [
+                { value: "cancel", label: "Cancel" },
+                { value: "import", label: "Import a copy" },
+                { value: "mine", label: "Open mine", tone: "primary" },
+              ],
+            });
+        if (picked === "mine") await show(await projects.openProject(host, mine!));
+        if (picked === "import") {
+          await show(await projects.importProject(host, request.path, await projectsDir()));
+          toast("Project imported");
+        }
+      });
+    },
+    [ask, exclusive, openProjectPath, projectsDir, props.store, show, toast],
+  );
+
+  // Files from the system, one after another: those that started the app and those that arrive while it runs.
+  const latestOpen = useRef(openRequested);
+  latestOpen.current = openRequested;
+  const openQueue = useRef<Promise<unknown>>(Promise.resolve());
+  useEffect(
+    () =>
+      onOpenRequest((request) => {
+        openQueue.current = openQueue.current
+          .then(() => latestOpen.current(request))
+          .catch((e) => console.error(e));
+      }),
+    [],
+  );
 
   const createProject = useCallback(
     (input: NewProjectInput) =>
@@ -280,23 +356,26 @@ export function AppProvider(props: {
     };
   }, [forceSave, flushQuietly]);
 
-  useEffect(
-    () =>
-      onWindowClose(async () => {
-        try {
-          await saver.flush();
-          await props.flushSettings();
-          return true;
-        } catch (e) {
-          return confirm({
-            title: "Close without saving?",
-            message: `Some changes could not be saved: ${message(e)}`,
-            confirmLabel: "Close anyway",
-          });
-        }
-      }),
-    [confirm, props.flushSettings],
-  );
+  /** Saves everything before the app goes away. `false`: stay. */
+  const saveBeforeClosing = useCallback(async () => {
+    // An import or export under way may finish first (unless it is waiting for an answer).
+    while (working.current && !answer.current) await pause(100);
+    try {
+      await saver.flush();
+      await props.flushSettings();
+      return true;
+    } catch (e) {
+      return confirm({
+        title: "Close without saving?",
+        message: `Some changes could not be saved: ${message(e)}`,
+        confirmLabel: "Close anyway",
+      });
+    }
+  }, [confirm, props.flushSettings]);
+
+  // The window being closed (close button, Alt+F4, taskbar), and Quit on macOS (Cmd+Q).
+  useEffect(() => onWindowClose(saveBeforeClosing), [saveBeforeClosing]);
+  useEffect(() => onQuitRequest(saveBeforeClosing), [saveBeforeClosing]);
 
   const addChat = useCallback(
     (messages: ChatMessage[]) => setChat((list) => [...list, ...messages]),
@@ -354,23 +433,19 @@ export function AppProvider(props: {
   return (
     <AppContext.Provider value={api}>
       {props.children}
-      <Dialog
-        open={asking !== null}
-        title={asking?.title ?? ""}
-        onClose={() => asking?.answer(false)}
-        footer={
-          <>
-            <Button autoFocus onClick={() => asking?.answer(false)}>
-              Cancel
-            </Button>
-            <Button className="btn-delete" onClick={() => asking?.answer(true)}>
-              {asking?.confirmLabel}
-            </Button>
-          </>
-        }
-      >
-        <p>{asking?.message}</p>
-      </Dialog>
+      {exporting && (
+        <ExportDialog
+          onCancel={() => setExporting(false)}
+          onExport={(format) => void exportAs(format)}
+        />
+      )}
+      {asking && (
+        <QuestionDialog
+          key={asking.id}
+          question={asking}
+          onAnswer={(value) => answer.current?.(value)}
+        />
+      )}
       <div className="toasts" role="status" aria-live="polite">
         {toasts.map((t) => (
           <div key={t.id} className="toast">

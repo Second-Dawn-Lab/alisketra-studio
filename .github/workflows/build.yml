@@ -1,0 +1,110 @@
+name: Build
+
+# Runs the checks and builds the Windows installer and the macOS disk image. Both are kept as artifacts of the run
+# (Actions tab → the run → Artifacts). Nothing is code signed yet.
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# A newer push to a pull request replaces the running build; builds of main always finish.
+concurrency:
+  group: build-${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: ${{ matrix.title }}
+    strategy:
+      # One platform failing must not hide whether the other one works.
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            title: Windows
+            platform: windows-x64
+            bundles: nsis
+            installer: target/release/bundle/nsis/*.exe
+          - os: macos-latest # Apple Silicon
+            title: macOS (Apple Silicon)
+            platform: macos-arm64
+            bundles: app,dmg
+            installer: target/release/bundle/dmg/*.dmg
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    defaults:
+      run:
+        shell: bash
+        working-directory: alisketra-studio
+    steps:
+      # The app and dawn-core are checked out side by side, as on a developer machine.
+      - uses: actions/checkout@v7
+        with:
+          path: alisketra-studio
+      - name: Read the pinned dawn-core version
+        id: dawn-core
+        run: |
+          ref=$(grep -v '^#' dawn-core.ref | grep -v '^[[:space:]]*$' | head -n1 | tr -d '[:space:]')
+          if [ -z "$ref" ]; then
+            echo "::error::dawn-core.ref names no commit or tag"
+            exit 1
+          fi
+          echo "ref=$ref" >> "$GITHUB_OUTPUT"
+      # dawn-core is public, so no token is needed beyond the one every run has.
+      - uses: actions/checkout@v7
+        with:
+          repository: Second-Dawn-Lab/dawn-core
+          ref: ${{ steps.dawn-core.outputs.ref }}
+          path: dawn-core
+
+      - uses: pnpm/action-setup@v6
+        with:
+          package_json_file: alisketra-studio/package.json
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+          cache-dependency-path: |
+            alisketra-studio/pnpm-lock.yaml
+            dawn-core/pnpm-lock.yaml
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: alisketra-studio
+          cache-on-failure: true
+
+      - name: Install dawn-core packages
+        run: pnpm install --frozen-lockfile
+        working-directory: dawn-core
+      - name: Install app packages
+        run: pnpm install --frozen-lockfile
+
+      - run: pnpm typecheck
+      - run: pnpm lint
+      - run: pnpm test
+      # The Rust crate embeds the front end, so it is built before cargo runs.
+      - run: pnpm build
+      - run: cargo test -p alisketra-studio
+      - run: cargo clippy -p alisketra-studio --all-targets -- -D warnings
+      - run: pnpm tauri build --bundles ${{ matrix.bundles }}
+
+      # For a pull request, the commit of the branch, not the temporary merge commit.
+      - name: Short commit id
+        id: commit
+        env:
+          SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: echo "short=${SHA:0:7}" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: alisketra-studio-${{ matrix.platform }}-${{ steps.commit.outputs.short }}
+          path: alisketra-studio/${{ matrix.installer }}
+          if-no-files-found: error
+          # The installers are compressed already.
+          compression-level: 0

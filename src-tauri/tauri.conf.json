@@ -41,7 +41,24 @@
       "icons/icon.ico"
     ],
     "windows": {
-      "nsis": { "installMode": "currentUser" }
-    }
+      "nsis": {
+        "installMode": "currentUser",
+        "installerIcon": "icons/icon.ico",
+        "uninstallerIcon": "icons/icon.ico"
+      }
+    },
+    "fileAssociations": [
+      {
+        "ext": ["alisketra"],
+        "name": "AlisketraStudio.Project",
+        "description": "Alisketra project",
+        "role": "Editor",
+        "rank": "Owner",
+        "exportedType": {
+          "identifier": "lab.seconddawn.alisketra-studio.project",
+          "conformsTo": ["public.data"]
+        }
+      }
+    ]
   }
 }

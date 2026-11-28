@@ -7,6 +7,13 @@ target-*/
 # Tauri generates these on build
 src-tauri/gen/
 
+# Scratch folders (test instances, generated test data)
+_scratch*/
+
+# Projects and exports made while testing: "<Name>.alisketra/" folders and ".alisketra" / ".zip" files
+*.alisketra
+*.zip
+
 # Secrets, certificates and keys
 .env
 .env.*
@@ -15,22 +22,24 @@ src-tauri/gen/
 *.key
 *.p12
 
-# Binaries and archives (only the app icons are committed)
+# Binaries and archives (only the app icons and brand pictures are committed)
 *.exe
 *.dll
 *.msi
-*.zip
+*.dmg
 *.tar.gz
 *.7z
 
-# Projects made while testing
-*.alisketra/
-
-# Editors and OS
+# Editors
 .vs/
 .vscode/
 .idea/
 *.swp
+
+# OS
 .DS_Store
+._*
 Thumbs.db
+ehthumbs.db
 Desktop.ini
+$RECYCLE.BIN/

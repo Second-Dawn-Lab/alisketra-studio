@@ -2,6 +2,11 @@ import assert from "node:assert/strict";
 import { existsSync, readdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import test from "node:test";
+import {
+  DEFAULT_EXPORT_FORMAT,
+  exportFileName,
+  IMPORT_EXTENSIONS,
+} from "../src/data/exportFormats.ts";
 import * as actors from "../src/data/repo/actors.ts";
 import * as bible from "../src/data/repo/bible.ts";
 import * as characters from "../src/data/repo/characters.ts";
@@ -14,6 +19,7 @@ import { createExampleProject, EXAMPLE_ACTOR_ID } from "../src/data/services/exa
 import {
   createProject,
   exportProject,
+  findImportedCopy,
   importProject,
   openProject,
   readProjectSummary,
@@ -215,6 +221,26 @@ test("a deleted actor stays deleted, unless a project that has them is imported"
     (await characters.listCharacters(imported.workspace.db))[0].actorId,
     EXAMPLE_ACTOR_ID,
   );
+});
+
+test("opening an export again finds the copy the user already has", async (t) => {
+  const { host, projects, root } = testEnv(t);
+  const mine = await openProject(host, await createProject(host, projects, series));
+  const other = await openProject(
+    host,
+    await createProject(host, projects, { ...series, name: "Other" }),
+  );
+  const file = join(root, "sent.alisketra");
+  await exportProject(host, mine, file);
+  const gone = join(root, "Gone.alisketra");
+  assert.equal(await findImportedCopy(host, file, [gone, other.path, mine.path]), mine.path);
+  assert.equal(await findImportedCopy(host, file, [gone, other.path]), null);
+});
+
+test("an export is named after the project, with the chosen ending", () => {
+  assert.equal(exportFileName("Last Ride", DEFAULT_EXPORT_FORMAT), "Last Ride.alisketra");
+  assert.equal(exportFileName("Snow: Reel?", "zip"), "Snow Reel.zip");
+  assert.deepEqual(IMPORT_EXTENSIONS, ["alisketra", "zip"]);
 });
 
 test("importing something that is no project leaves no folder behind", async (t) => {

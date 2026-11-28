@@ -154,6 +154,33 @@ mod tests {
     }
 
     #[test]
+    fn the_macos_document_type_matches_the_file_association() {
+        let config: serde_json::Value =
+            serde_json::from_str(include_str!("../tauri.conf.json")).unwrap();
+        let association = &config["bundle"]["fileAssociations"][0];
+        let plist = include_str!("../Info.plist");
+        for value in [
+            &association["ext"][0],
+            &association["name"],
+            &association["role"],
+            &association["rank"],
+            &association["exportedType"]["identifier"],
+        ] {
+            let value = value.as_str().unwrap();
+            assert!(
+                plist.contains(&format!("<string>{value}</string>")),
+                "{value}"
+            );
+        }
+        // A file type, never a package: Finder has to keep showing project folders as folders.
+        assert_eq!(
+            association["exportedType"]["conformsTo"],
+            serde_json::json!(["public.data"])
+        );
+        assert!(!plist.contains("LSTypeIsPackage"));
+    }
+
+    #[test]
     fn only_alisketra_folders_are_projects() {
         assert!(is_project_folder(Path::new("/x/Show.alisketra")));
         assert!(!is_project_folder(Path::new("/x/Show")));

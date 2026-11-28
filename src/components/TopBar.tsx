@@ -8,7 +8,7 @@ import { isProjectRoute, type Route } from "../app/routes.ts";
 import { listEpisodes } from "../data/repo/episodes.ts";
 import { EPISODE_TABS } from "../data/status.ts";
 import { hasSeasons } from "../data/wizard.ts";
-import { Mascot } from "./Mascot.tsx";
+import { Logo } from "./Logo.tsx";
 
 interface Crumb {
   label: string;
@@ -92,8 +92,8 @@ export function TopBar() {
         onClick={() => app.navigate({ screen: "home" })}
         title="All projects"
       >
-        <Mascot size={24} />
-        <span>Alisketra Studio</span>
+        <Logo size={32} />
+        <span className="brand__name">Alisketra Studio</span>
       </button>
       <nav aria-label="Breadcrumb" className="crumbs">
         <ol>{crumbs.map(crumb)}</ol>

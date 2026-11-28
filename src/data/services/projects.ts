@@ -161,6 +161,32 @@ export async function importProject(
   }
 }
 
+/**
+ * The folder among `paths` that already holds the project in this export file, if any. Opening a file that was opened
+ * before can then offer the project the user has been working on, not only another copy.
+ */
+export async function findImportedCopy(
+  host: Host,
+  archivePath: string,
+  paths: readonly string[],
+): Promise<string | null> {
+  const id = await host.archiveProjectId(archivePath);
+  for (const path of paths) {
+    try {
+      const workspace = await host.openWorkspace(path);
+      try {
+        await checkIsProject(workspace);
+        if ((await getProject(workspace.db)).id === id) return path;
+      } finally {
+        await host.closeWorkspace(workspace.root);
+      }
+    } catch {
+      // A recent project that was moved or deleted is simply not a match.
+    }
+  }
+  return null;
+}
+
 export interface ProjectSummary {
   name: string;
   kind: ProjectKind;
