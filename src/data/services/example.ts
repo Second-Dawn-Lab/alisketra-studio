@@ -1,7 +1,10 @@
 // "Open example project": Last Ride, a season of ten episodes with episode 3 under way.
 
 import type { Host, Statement, Workspace } from "../database.ts";
-import { addActor } from "../repo/actors.ts";
+import { addActor, getActor, setActorStyle, updateVersion } from "../repo/actors.ts";
+import { setProjectStyle } from "../repo/projectStyle.ts";
+import { presetSnapshot } from "../repo/styles.ts";
+import { findPreset } from "../styles/presets.ts";
 import { newId } from "../util.ts";
 import { syncActors } from "./actorSync.ts";
 import { exampleShotSvg, type ExampleShot } from "./exampleArt.ts";
@@ -10,6 +13,8 @@ import type { ShotStatus } from "../types.ts";
 
 export const EXAMPLE_NAME = "Last Ride";
 export const EXAMPLE_ACTOR_ID = "00000000-0000-4000-8000-0000000ac001";
+export const EXAMPLE_WARDROBE =
+  "a mustard yellow puffer jacket, dark blue jeans, a red scarf and brown boots";
 
 const TITLES = [
   "The last bus",
@@ -127,13 +132,16 @@ export async function createExampleProject(host: Host, parentDir: string): Promi
     { sql: "DELETE FROM deleted_actor WHERE id = ?", params: [EXAMPLE_ACTOR_ID] },
   ]);
   const exists = await library.db.select("SELECT 1 FROM actor WHERE id = ?", [EXAMPLE_ACTOR_ID]);
+  const doodle = presetSnapshot(findPreset("preset:doodle")!);
   if (!exists.length) {
-    await addActor(
-      library.db,
-      "Actor_001",
-      "The lead. Spiky hair, mustard winter jacket, red scarf.",
-      EXAMPLE_ACTOR_ID,
-    );
+    await addActor(library.db, "Actor_001", EXAMPLE_ACTOR_ID);
+    const { latest } = (await getActor(library.db, EXAMPLE_ACTOR_ID))!;
+    await updateVersion(library.db, latest.id, {
+      age: "young-adult",
+      gender: "male",
+      face: "Spiky dark brown hair, a round face, small dark eyes and a friendly, slightly shy look.",
+    });
+    await setActorStyle(library, latest.id, doodle);
   }
 
   const fill = async (workspace: Workspace, episodeIds: string[], seasonId: string | null) => {
@@ -151,8 +159,8 @@ export async function createExampleProject(host: Host, parentDir: string): Promi
         ],
       },
       {
-        sql: "INSERT INTO character (id, name, actor_id, position) VALUES (?, 'Mark', ?, 0)",
-        params: [leadId, EXAMPLE_ACTOR_ID],
+        sql: "INSERT INTO character (id, name, actor_id, wardrobe, position) VALUES (?, 'Mark', ?, ?, 0)",
+        params: [leadId, EXAMPLE_ACTOR_ID, EXAMPLE_WARDROBE],
       },
       {
         sql: "INSERT INTO episode_story (episode_id, text) VALUES (?, ?)",
@@ -228,6 +236,7 @@ export async function createExampleProject(host: Host, parentDir: string): Promi
       }),
     );
     await workspace.db.batch(statements);
+    await setProjectStyle(workspace, library, doodle);
     await syncActors(workspace, library);
   };
 

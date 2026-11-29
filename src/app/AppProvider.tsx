@@ -4,8 +4,10 @@ import { applyTheme, Button } from "@seconddawn/ui";
 import { useSettings, type SettingsStore } from "@seconddawn/settings";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { ExportDialog, QuestionDialog, type Question } from "../components/Dialogs.tsx";
+import type { Workspace } from "../data/database.ts";
 import type { ExportFormat } from "../data/exportFormats.ts";
 import { listEpisodes } from "../data/repo/episodes.ts";
+import { BlockedError } from "../data/safety.ts";
 import { SaveQueue } from "../data/saveQueue.ts";
 import { createExampleProject } from "../data/services/example.ts";
 import * as projects from "../data/services/projects.ts";
@@ -31,6 +33,7 @@ import {
   type ToastAction,
 } from "./context.ts";
 import { message } from "./hooks.ts";
+import { jobs } from "./studio.ts";
 import { episodeRoute, isProjectRoute, type Route } from "./routes.ts";
 
 interface Toast {
@@ -51,6 +54,7 @@ export function AppProvider(props: {
   const { settings, patch } = useSettings(props.store);
   const [route, setRoute] = useState<Route>({ screen: "home" });
   const [project, setProject] = useState<OpenProject | null>(null);
+  const [library, setLibrary] = useState<Workspace | null>(null);
   const [busy, setBusy] = useState(false);
   const [toasts, setToasts] = useState<Toast[]>([]);
   const [asking, setAsking] = useState<(Question & { id: number }) | null>(null);
@@ -89,7 +93,7 @@ export function AppProvider(props: {
         message: options.message,
         choices: [
           { value: "no", label: "Cancel" },
-          { value: "yes", label: options.confirmLabel, tone: "delete" },
+          { value: "yes", label: options.confirmLabel, tone: options.tone ?? "delete" },
         ],
       });
       return picked === "yes";
@@ -108,6 +112,16 @@ export function AppProvider(props: {
     applyTheme(settings.theme);
     setWindowTheme(settings.theme);
   }, [settings.theme]);
+
+  useEffect(() => {
+    projects
+      .openLibrary(host)
+      .then(setLibrary)
+      .catch((e) => {
+        console.error(e);
+        toast(`Could not open the studio library: ${message(e)}`);
+      });
+  }, [toast]);
 
   const flushQuietly = useCallback(
     () => saver.flush().catch((e) => toast(`Not saved: ${message(e)}`)),
@@ -321,11 +335,14 @@ export function AppProvider(props: {
         return await saver.now(task);
       } catch (e) {
         console.error(e);
-        toast(`That did not work: ${message(e)}`);
+        // A refusal says all there is to say.
+        if (!(e instanceof BlockedError)) toast(`That did not work: ${message(e)}`);
+        // Under advanced options, also which words of which list were found.
+        else toast([e.message, settings.showAdvanced ? e.detail : ""].filter(Boolean).join(" "));
         return undefined;
       }
     },
-    [toast],
+    [settings.showAdvanced, toast],
   );
 
   const forceSave = useCallback(async () => {
@@ -360,6 +377,20 @@ export function AppProvider(props: {
   const saveBeforeClosing = useCallback(async () => {
     // An import or export under way may finish first (unless it is waiting for an answer).
     while (working.current && !answer.current) await pause(100);
+    const drawing = jobs
+      .getState()
+      .jobs.filter((j) => j.status === "running" || j.status === "waiting");
+    if (drawing.length) {
+      const quit = await confirm({
+        title: "Quit while pictures are being drawn?",
+        message: `${drawing.length} ${drawing.length === 1 ? "picture is" : "pictures are"} not finished and will be cancelled. A ComfyUI started by the app stops too.`,
+        confirmLabel: "Cancel them and quit",
+      });
+      if (!quit) return false;
+      // Tell ComfyUI, but do not let a silent one hold the app open.
+      jobs.cancelAll();
+      await Promise.race([jobs.whenIdle(), pause(3000)]);
+    }
     try {
       await saver.flush();
       await props.flushSettings();
@@ -391,6 +422,7 @@ export function AppProvider(props: {
       navigate,
       back,
       project,
+      library,
       busy,
       openProjectPath,
       openProjectDialog,
@@ -413,6 +445,7 @@ export function AppProvider(props: {
       navigate,
       back,
       project,
+      library,
       busy,
       openProjectPath,
       openProjectDialog,

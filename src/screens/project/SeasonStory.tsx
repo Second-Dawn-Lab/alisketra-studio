@@ -3,6 +3,7 @@ import { useProject } from "../../app/context.ts";
 import { useQuery } from "../../app/hooks.ts";
 import { DraftArea, PageHeader } from "../../components/common.tsx";
 import { getSeason, setSeasonStory } from "../../data/repo/episodes.ts";
+import { FieldName } from "../../components/Info.tsx";
 
 export function SeasonStory() {
   const { db, navigate } = useProject();
@@ -16,6 +17,7 @@ export function SeasonStory() {
           Back to episodes
         </Button>
       </PageHeader>
+      <FieldName hint="season.story">Season story</FieldName>
       <DraftArea
         key={season.id}
         className="reading reading--large"

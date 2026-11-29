@@ -4,13 +4,14 @@ import { Button, Select } from "@seconddawn/ui";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useProject } from "../../app/context.ts";
 import { useQuery } from "../../app/hooks.ts";
-import { aiScreenOf, type ProjectRoute } from "../../app/routes.ts";
+import { aiScreenOf, type LibraryRoute, type ProjectRoute } from "../../app/routes.ts";
 import { Mascot } from "../../components/Mascot.tsx";
 import { CHAT_MODELS, notConnectedAssistant, quickActions } from "../../data/ai/assistant.ts";
 import { getAiContext } from "../../data/ai/context.ts";
 import { newId } from "../../data/util.ts";
+import { FieldName, Info } from "../../components/Info.tsx";
 
-export function ChatPanel({ route }: { route: ProjectRoute }) {
+export function ChatPanel({ route }: { route: ProjectRoute | LibraryRoute }) {
   const { db, library, chat, addChat, settings, patchSettings, saver } = useProject();
   const [text, setText] = useState("");
   const [model, setModel] = useState<(typeof CHAT_MODELS)[number]["value"]>(settings.writer);
@@ -61,6 +62,7 @@ export function ChatPanel({ route }: { route: ProjectRoute }) {
           ×
         </button>
       </div>
+      <FieldName hint="chat.model">Model</FieldName>
       <Select
         label="Model"
         value={model}
@@ -133,9 +135,12 @@ export function ChatPanel({ route }: { route: ProjectRoute }) {
             }
           }}
         />
-        <Button type="submit" disabled={!text.trim()}>
-          Send
-        </Button>
+        <div className="row">
+          <Info hint="chat.message" />
+          <Button type="submit" disabled={!text.trim()}>
+            Send
+          </Button>
+        </div>
       </form>
     </aside>
   );

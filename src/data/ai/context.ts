@@ -5,6 +5,10 @@ import type { Database } from "../database.ts";
 import { listActors } from "../repo/actors.ts";
 import { factsForEpisode, listFacts } from "../repo/bible.ts";
 import { listCharacters } from "../repo/characters.ts";
+import { getProjectStyle } from "../repo/projectStyle.ts";
+import { getStyle, listStyleOptions } from "../repo/styles.ts";
+import { ageGenderLabel } from "../identity.ts";
+import { styleText } from "../prompts.ts";
 import { getProject, getSeason, getStory, listEpisodes } from "../repo/episodes.ts";
 import { listPlaces } from "../repo/places.ts";
 import { listScriptScenes } from "../repo/script.ts";
@@ -19,7 +23,14 @@ export type AiScreen =
   | { screen: "episode"; episodeId: string; tab: EpisodeTab; shotId?: string }
   | { screen: "cast" }
   | { screen: "places" }
-  | { screen: "bible" };
+  | { screen: "props" }
+  | { screen: "sandbox" }
+  | { screen: "bible" }
+  // The studio library, opened from inside the project.
+  | { screen: "actors" }
+  | { screen: "actor"; actorId: string }
+  | { screen: "styles" }
+  | { screen: "style"; styleId: string };
 
 export interface AiContextSection {
   /** Short name used in "reads season story + …". */
@@ -59,11 +70,17 @@ const episodeList = (episodes: EpisodeOverview[]) =>
 const placeText = (places: Place[]) =>
   places.map((p) => `${p.name}\n${p.facts}`.trim()).join("\n\n");
 
+const actorText = (actor: Actor) => {
+  const version = actor.approved ?? actor.latest;
+  return [ageGenderLabel(version), version.face.trim()].filter(Boolean).join(". ");
+};
+
 function castText(characters: Character[], actors: Actor[]): string {
   return characters
     .map((c) => {
       const actor = actors.find((a) => a.id === c.actorId);
-      return `- ${c.name}${actor ? ` (played by ${actor.name}${actor.notes ? `: ${actor.notes}` : ""})` : ""}`;
+      const played = actor ? ` (played by ${actor.name}: ${actorText(actor)})` : "";
+      return `- ${c.name}${played}${c.wardrobe ? `, wears ${c.wardrobe}` : ""}`;
     })
     .join("\n");
 }
@@ -83,14 +100,15 @@ function boardText(scenes: Scene[], places: Place[]): string {
 
 export async function getAiContext(screen: AiScreen, sources: AiSources): Promise<AiContext> {
   const db = sources.project;
-  const [project, season, episodes, facts, places, characters, actors] = await Promise.all([
+  const [project, season, episodes, facts, places, characters, actors, style] = await Promise.all([
     getProject(db),
     getSeason(db),
     listEpisodes(db),
     listFacts(db),
     listPlaces(db),
     listCharacters(db),
-    listActors(db),
+    listActors(sources.library),
+    getProjectStyle(db),
   ]);
   const about = section(
     "project",
@@ -115,6 +133,46 @@ export async function getAiContext(screen: AiScreen, sources: AiSources): Promis
         label: "Season story",
         sections: [...about, ...seasonStory, ...allEpisodes, ...bible()],
       };
+    case "actors":
+      return {
+        label: "Actors",
+        sections: [
+          ...about,
+          ...section("actors", actors.map((a) => `- ${a.name}: ${actorText(a)}`).join("\n")),
+          ...seasonStory,
+        ],
+      };
+    case "actor": {
+      const actor = actors.find((a) => a.id === screen.actorId);
+      const look = actor?.latest.style;
+      return {
+        label: `Actors › ${actor?.name ?? "Actor"}`,
+        sections: [
+          ...about,
+          ...section("actor", actor ? `${actor.name}\n${actorText(actor)}\n${actor.notes}` : ""),
+          ...section("actor's look", look ? styleText(look) : ""),
+          ...seasonStory,
+        ],
+      };
+    }
+    case "styles": {
+      const options = await listStyleOptions(sources.library);
+      return {
+        label: "Styles",
+        sections: [
+          ...about,
+          ...section("styles", options.map((o) => `- ${o.name}: ${o.description}`).join("\n")),
+          ...seasonStory,
+        ],
+      };
+    }
+    case "style": {
+      const edited = await getStyle(sources.library, screen.styleId);
+      return {
+        label: `Styles › ${edited?.name ?? "Style"}`,
+        sections: [...about, ...section("style", edited ? styleText(edited) : ""), ...seasonStory],
+      };
+    }
     case "cast":
       return {
         label: "Cast",
@@ -125,6 +183,10 @@ export async function getAiContext(screen: AiScreen, sources: AiSources): Promis
         label: "Places",
         sections: [...about, ...section("places", placeText(places)), ...seasonStory],
       };
+    case "props":
+      return { label: "Props", sections: [...about, ...seasonStory] };
+    case "sandbox":
+      return { label: "Sandbox", sections: [...about, ...seasonStory] };
     case "bible":
       return {
         label: "Story bible",
@@ -145,6 +207,7 @@ export async function getAiContext(screen: AiScreen, sources: AiSources): Promis
     listScenes(db, episode.id),
   ]);
 
+  const projectStyle = section("project style", style ? styleText(style) : "");
   const brief = section(
     "episode brief",
     `${episode.title}\n${episode.summary}\nTarget: ${episode.targetMinutes} min, about ${targetShots(episode.targetMinutes)} shots and ${targetWords(episode.targetMinutes)} narration words`,
@@ -217,6 +280,7 @@ export async function getAiContext(screen: AiScreen, sources: AiSources): Promis
       ...bible(number),
     ],
     storyboard: [
+      ...projectStyle,
       ...episodeStory,
       ...scriptSection,
       ...board,

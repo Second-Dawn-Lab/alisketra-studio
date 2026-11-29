@@ -12,6 +12,7 @@ import {
 } from "../util.ts";
 import { importImage, removeUnreferenced } from "./assets.ts";
 import { refreshStatus } from "./episodes.ts";
+import { imageRecord, imageStatement } from "./images.ts";
 
 export async function listScenes(db: Database, episodeId: string): Promise<Scene[]> {
   const [scenes, shots, links] = await Promise.all([
@@ -236,6 +237,7 @@ export async function uploadShotImage(
   const path = await importImage(ws, sourcePath, "images");
   try {
     await ws.db.batch([
+      imageStatement(imageRecord({ path, origin: "upload" })),
       {
         sql: "UPDATE shot SET image_path = ?, status = 'ready' WHERE id = ?",
         params: [path, shotId],

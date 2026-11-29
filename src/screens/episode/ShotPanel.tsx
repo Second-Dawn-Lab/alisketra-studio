@@ -3,8 +3,10 @@
 import { Button } from "@seconddawn/ui";
 import { useState } from "react";
 import { useProject } from "../../app/context.ts";
-import { DraftArea, Picture } from "../../components/common.tsx";
-import { imageEngineFor, type ShotImageResult } from "../../data/engines/image.ts";
+import { useQuery } from "../../app/hooks.ts";
+import { DraftArea, Picture, SourceBadge } from "../../components/common.tsx";
+import { SHOTS_COMING_MESSAGE } from "../../data/engines/image.ts";
+import { sourcesByPath } from "../../data/repo/images.ts";
 import {
   deleteShot,
   duplicateShot,
@@ -26,6 +28,7 @@ import {
 import { pickImage } from "../../platform/tauri.ts";
 import { PlaceSelect } from "./PlaceSelect.tsx";
 import { STATUS_TEXT } from "./StoryboardTab.tsx";
+import { FieldName, Info } from "../../components/Info.tsx";
 
 export function ShotPanel(props: {
   shot: Shot;
@@ -38,27 +41,18 @@ export function ShotPanel(props: {
   onSelect: (id?: string) => void;
 }) {
   const { shot, number, scene, scenes } = props;
-  const { db, workspace, path, settings, navigate, run, confirm, toast } = useProject();
+  const { db, workspace, path, navigate, run, confirm, toast } = useProject();
   const [notice, setNotice] = useState<string | null>(null);
+  const { data: source } = useQuery(() => sourcesByPath(db), [db]);
   const first = scenes.flatMap((s) => s.shots)[0]?.id === shot.id;
   const last = scenes.flatMap((s) => s.shots).at(-1)?.id === shot.id;
   const cameras: string[] = CAMERAS.includes(shot.camera as (typeof CAMERAS)[number])
     ? [...CAMERAS]
     : [shot.camera, ...CAMERAS];
 
-  const askEngine = async (what: "generate" | "fix") => {
-    const engine = imageEngineFor(settings.artist);
-    const place = props.places.find((p) => p.id === scene.placeId) ?? null;
-    const request = { shot, place, references: place?.images.map((i) => i.path) ?? [] };
-    const result: ShotImageResult =
-      what === "generate" ? await engine.generate(request) : await engine.fix(request, "");
-    if (!result.ok) {
-      setNotice(result.message);
-      toast(result.message, {
-        label: "Open Settings",
-        run: () => navigate({ screen: "settings" }),
-      });
-    }
+  const comingLater = () => {
+    setNotice(SHOTS_COMING_MESSAGE);
+    toast(SHOTS_COMING_MESSAGE);
   };
 
   const upload = async () => {
@@ -103,6 +97,7 @@ export function ShotPanel(props: {
             </option>
           ))}
         </select>
+        <Info hint="shot.camera" />
         <button
           type="button"
           className="icon-button"
@@ -119,6 +114,7 @@ export function ShotPanel(props: {
         ) : (
           <span>Empty: upload a picture</span>
         )}
+        {shot.imagePath && source && <SourceBadge text={source(shot.imagePath)} />}
       </div>
 
       <div className="row row--between">
@@ -137,9 +133,10 @@ export function ShotPanel(props: {
         )}
       </div>
 
-      <label className="field">
-        <span className="field__label">Narration line</span>
+      <div className="field">
+        <FieldName hint="shot.narration">Narration line</FieldName>
         <DraftArea
+          aria-label="Narration line"
           className="reading narration"
           saveKey={`narration:${shot.id}`}
           value={shot.narrationLine}
@@ -148,10 +145,10 @@ export function ShotPanel(props: {
           rows={2}
           grow
         />
-      </label>
+      </div>
 
       <div className="field">
-        <span className="field__label">In this shot</span>
+        <FieldName hint="shot.characters">In this shot</FieldName>
         <div className="chips">
           {props.characters.length === 0 && (
             <button
@@ -184,7 +181,7 @@ export function ShotPanel(props: {
       </div>
 
       <div className="field">
-        <span className="field__label">Place (for the whole scene)</span>
+        <FieldName hint="scene.place">Place (for the whole scene)</FieldName>
         <PlaceSelect
           places={props.places}
           value={scene.placeId}
@@ -193,8 +190,8 @@ export function ShotPanel(props: {
       </div>
 
       <div className="row">
-        <Button onClick={() => void askEngine("generate")}>Generate</Button>
-        <Button onClick={() => void askEngine("fix")}>Fix</Button>
+        <Button onClick={comingLater}>Generate</Button>
+        <Button onClick={comingLater}>Fix</Button>
         <Button variant="primary" onClick={() => void upload()}>
           Upload
         </Button>
@@ -223,6 +220,7 @@ export function ShotPanel(props: {
           >
             Move →
           </button>
+          {scenes.length > 1 && <Info hint="shot.move" />}
           {scenes.length > 1 && (
             <select
               className="dw-select dw-select--small"

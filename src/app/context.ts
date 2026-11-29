@@ -1,6 +1,7 @@
 // What every screen can use. Provided by AppProvider.
 
 import { createContext, useContext } from "react";
+import type { Workspace } from "../data/database.ts";
 import type { SaveQueue } from "../data/saveQueue.ts";
 import type { OpenProject } from "../data/services/projects.ts";
 import type { AppSettings } from "../data/settings.ts";
@@ -11,6 +12,8 @@ export interface ConfirmOptions {
   title: string;
   message: string;
   confirmLabel: string;
+  /** "delete" (the default) for something that is taken away. */
+  tone?: "primary" | "delete";
 }
 
 export interface ToastAction {
@@ -33,6 +36,8 @@ export interface AppApi {
   /** Leaves the settings screen for wherever it was opened from. */
   back(): void;
   project: OpenProject | null;
+  /** The studio library (actors and styles); `null` only while it is being opened. */
+  library: Workspace | null;
   busy: boolean;
   openProjectPath(path: string): Promise<void>;
   openProjectDialog(): Promise<void>;
@@ -56,6 +61,13 @@ export function useApp(): AppApi {
   const app = useContext(AppContext);
   if (!app) throw new Error("useApp needs an AppProvider");
   return app;
+}
+
+/** The studio library, for screens that need no project. */
+export function useLibrary() {
+  const app = useApp();
+  if (!app.library) throw new Error("The studio library is not open");
+  return { ...app, library: app.library };
 }
 
 /** The open project, for screens that only exist inside one. */

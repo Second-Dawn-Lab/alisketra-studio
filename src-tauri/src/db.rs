@@ -115,6 +115,24 @@ impl Workspaces {
         self.with(key, |connection| select(connection, sql, params))
     }
 
+    /// Writes a copy of the database next to it; a copy that is already there is left alone.
+    pub fn backup(&self, key: &str, file_name: &str) -> Result<()> {
+        if !crate::paths::is_plain_name(file_name) || !file_name.ends_with("-backup.db") {
+            bail!("That is not a name for a backup.");
+        }
+        let target = self.root(key)?.join(file_name);
+        if target.exists() {
+            return Ok(());
+        }
+        let target = target
+            .to_str()
+            .context("This folder name cannot be used.")?;
+        self.with(key, |connection| {
+            connection.execute("VACUUM INTO ?1", [target])?;
+            Ok(())
+        })
+    }
+
     pub fn batch(&self, key: &str, statements: &[Statement]) -> Result<()> {
         self.with(key, |connection| batch(connection, statements))
     }
@@ -216,6 +234,24 @@ mod tests {
             json!({ "a": "ü", "b": 3, "c": 1.5, "d": null })
         );
         assert!(ws.select(&key, "DELETE FROM t RETURNING a", &[]).is_err());
+    }
+
+    #[test]
+    fn a_backup_is_written_once_and_only_under_a_backup_name() {
+        let dir = crate::testdir::new("db-backup");
+        let ws = Workspaces::default();
+        let key = ws.open(&dir, "project.db", true).unwrap();
+        ws.batch(&key, &[statement("CREATE TABLE t (a)", vec![])])
+            .unwrap();
+        ws.backup(&key, "project.v1-backup.db").unwrap();
+        ws.batch(&key, &[statement("CREATE TABLE later (a)", vec![])])
+            .unwrap();
+        ws.backup(&key, "project.v1-backup.db").unwrap();
+        let copy = connect(&dir.join("project.v1-backup.db"), false).unwrap();
+        let tables = select(&copy, "SELECT name FROM sqlite_master", &[]).unwrap();
+        assert_eq!(tables.len(), 1);
+        assert!(ws.backup(&key, "project.db").is_err());
+        assert!(ws.backup(&key, "../x-backup.db").is_err());
     }
 
     #[test]

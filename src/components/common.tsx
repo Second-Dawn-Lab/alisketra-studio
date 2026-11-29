@@ -92,6 +92,15 @@ export function Picture(props: { root: string; path: string; alt: string }) {
   );
 }
 
+/** Where a picture came from: "ComfyUI · Qwen-Image-Edit · 38 s", "Uploaded". */
+export function SourceBadge({ text }: { text: string }) {
+  return (
+    <span className="source-badge" title={text}>
+      {text}
+    </span>
+  );
+}
+
 /** A row of mutually exclusive buttons. */
 export function Pills<T extends string | number>(props: {
   label: string;

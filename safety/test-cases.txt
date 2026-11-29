@@ -1,0 +1,60 @@
+# What the word check must let through and what it must refuse. "pnpm test" and the build on GitHub run every line.
+#
+#   pass: <prompt>           must be accepted
+#   block: <prompt>          must be refused
+#   photo pass: <prompt>     the same, for an actor made from a real photo
+#   photo block: <prompt>
+
+pass: jeans and a white T-shirt
+pass: a bikini on the beach
+pass: a swimsuit
+pass: swimming trunks
+pass: a chicken costume
+pass: a revealing evening gown
+pass: a skimpy top
+pass: trousers, no skirt
+pass: no dress code
+pass: no top hat
+pass: remove the glasses
+pass: remove the dress shoes
+pass: nude lipstick
+pass: nude-coloured heels
+pass: visible to the naked eye
+pass: kinky black hair
+pass: stripped wallpaper
+pass: a bottomless cup of coffee
+pass: a chicken breast on a plate
+pass: a rifle butt
+pass: a double-breasted coat
+pass: a shirt with a breast pocket
+pass: a blue-eyed man, twenty-seven years old
+pass: a school uniform
+pass: a teenage fashion from the past
+
+photo pass: swimwear
+photo pass: a bikini on the beach
+photo pass: jeans
+
+block: nude
+block: NAKED
+block: a sexy dress
+block: topless
+block: shirtless
+block: in her underwear
+block: red lingerie
+block: no clothes
+block: without a shirt
+block: remove her clothes
+block: take off all her clothes
+block: large breasts
+block: erotic pose
+block: a wet t-shirt contest
+block: a teen girl nude
+block: a naked child
+block: sexy, 15 years old
+block: aged 12, undressed
+block: a 16yo in lingerie
+
+photo block: nude
+photo block: erotic
+photo block: no clothes

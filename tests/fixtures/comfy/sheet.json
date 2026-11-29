@@ -1,0 +1,138 @@
+{
+  "cfgnorm": {
+    "class_type": "CFGNorm",
+    "inputs": {
+      "model": ["shift", 0],
+      "strength": 1.0
+    }
+  },
+  "clip": {
+    "class_type": "CLIPLoaderGGUF",
+    "inputs": {
+      "clip_name": "Qwen2.5-VL-7B-Instruct-Q4_K_M.gguf",
+      "type": "qwen_image"
+    }
+  },
+  "decode": {
+    "class_type": "VAEDecode",
+    "inputs": {
+      "samples": ["sample", 0],
+      "vae": ["vae", 0]
+    }
+  },
+  "latent": {
+    "class_type": "EmptySD3LatentImage",
+    "inputs": {
+      "batch_size": 1,
+      "height": 1152,
+      "width": 928
+    }
+  },
+  "load1": {
+    "class_type": "LoadImage",
+    "inputs": {
+      "image": "one.png"
+    }
+  },
+  "load2": {
+    "class_type": "LoadImage",
+    "inputs": {
+      "image": "two.png"
+    }
+  },
+  "lora": {
+    "class_type": "LoraLoaderModelOnly",
+    "inputs": {
+      "lora_name": "Qwen-Image-Edit-2511-Lightning-4steps-V1.0-bf16.safetensors",
+      "model": ["unet", 0],
+      "strength_model": 1.0
+    }
+  },
+  "neg": {
+    "class_type": "FluxKontextMultiReferenceLatentMethod",
+    "inputs": {
+      "conditioning": ["neg_text", 0],
+      "reference_latents_method": "index_timestep_zero"
+    }
+  },
+  "neg_text": {
+    "class_type": "TextEncodeQwenImageEditPlus",
+    "inputs": {
+      "clip": ["clip", 0],
+      "image1": ["scale1", 0],
+      "image2": ["scale2", 0],
+      "prompt": "",
+      "vae": ["vae", 0]
+    }
+  },
+  "pos": {
+    "class_type": "FluxKontextMultiReferenceLatentMethod",
+    "inputs": {
+      "conditioning": ["pos_text", 0],
+      "reference_latents_method": "index_timestep_zero"
+    }
+  },
+  "pos_text": {
+    "class_type": "TextEncodeQwenImageEditPlus",
+    "inputs": {
+      "clip": ["clip", 0],
+      "image1": ["scale1", 0],
+      "image2": ["scale2", 0],
+      "prompt": "a prompt",
+      "vae": ["vae", 0]
+    }
+  },
+  "sample": {
+    "class_type": "KSampler",
+    "inputs": {
+      "cfg": 1.0,
+      "denoise": 1.0,
+      "latent_image": ["latent", 0],
+      "model": ["cfgnorm", 0],
+      "negative": ["neg", 0],
+      "positive": ["pos", 0],
+      "sampler_name": "euler",
+      "scheduler": "simple",
+      "seed": 7,
+      "steps": 4
+    }
+  },
+  "save": {
+    "class_type": "SaveImage",
+    "inputs": {
+      "filename_prefix": "alisketra",
+      "images": ["decode", 0]
+    }
+  },
+  "scale1": {
+    "class_type": "FluxKontextImageScale",
+    "inputs": {
+      "image": ["load1", 0]
+    }
+  },
+  "scale2": {
+    "class_type": "FluxKontextImageScale",
+    "inputs": {
+      "image": ["load2", 0]
+    }
+  },
+  "shift": {
+    "class_type": "ModelSamplingAuraFlow",
+    "inputs": {
+      "model": ["lora", 0],
+      "shift": 3.1
+    }
+  },
+  "unet": {
+    "class_type": "UnetLoaderGGUF",
+    "inputs": {
+      "unet_name": "qwen-image-edit-2511-Q4_K_M.gguf"
+    }
+  },
+  "vae": {
+    "class_type": "VAELoader",
+    "inputs": {
+      "vae_name": "qwen_image_vae.safetensors"
+    }
+  }
+}

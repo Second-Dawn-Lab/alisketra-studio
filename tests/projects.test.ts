@@ -15,7 +15,14 @@ import * as places from "../src/data/repo/places.ts";
 import * as script from "../src/data/repo/script.ts";
 import * as board from "../src/data/repo/storyboard.ts";
 import { migrate, PROJECT_MIGRATIONS, readSchemaVersion } from "../src/data/schema.ts";
-import { createExampleProject, EXAMPLE_ACTOR_ID } from "../src/data/services/example.ts";
+import * as projectStyle from "../src/data/repo/projectStyle.ts";
+import * as styles from "../src/data/repo/styles.ts";
+import { syncActors } from "../src/data/services/actorSync.ts";
+import {
+  createExampleProject,
+  EXAMPLE_ACTOR_ID,
+  EXAMPLE_WARDROBE,
+} from "../src/data/services/example.ts";
 import {
   createProject,
   exportProject,
@@ -53,7 +60,7 @@ test("a new series has one season and the chosen episode cards", async (t) => {
   assert.ok(existsSync(join(path, "project.db")));
   assert.ok(existsSync(join(path, "assets")));
   const open = await openProject(host, path);
-  assert.equal(await readSchemaVersion(open.workspace.db), 1);
+  assert.equal(await readSchemaVersion(open.workspace.db), 6);
   assert.equal((await episodes.getSeason(open.workspace.db))?.number, 1);
   const list = await episodes.listEpisodes(open.workspace.db);
   assert.equal(list.length, 8);
@@ -150,7 +157,15 @@ test("the example project matches its description", async (t) => {
     (await actors.listActors(open.library.db)).map((a) => a.name),
     ["Actor_001"],
   );
-  assert.equal((await characters.listCharacters(db))[0].actorId, EXAMPLE_ACTOR_ID);
+  const [mark] = await characters.listCharacters(db);
+  assert.equal(mark.actorId, EXAMPLE_ACTOR_ID);
+  assert.equal(mark.wardrobe, EXAMPLE_WARDROBE);
+  assert.equal((await projectStyle.getProjectStyle(db))?.styleId, "preset:doodle");
+  const [lead] = await actors.listActors(open.library.db);
+  assert.deepEqual(
+    [lead.latest.age, lead.latest.gender, lead.latest.style?.name],
+    ["young-adult", "male", "Doodle"],
+  );
 
   const summary = await readProjectSummary(host, open.path);
   assert.equal(summary.subtitle, "Season 1 · 10 episodes · 2 min");
@@ -185,22 +200,63 @@ test("changes survive closing and reopening", async (t) => {
 test("export and import give an identical project", async (t) => {
   const { host, projects, root, newHost } = testEnv(t);
   const original = await openProject(host, await createExampleProject(host, projects));
-  await actors.addActorImage(original.library, EXAMPLE_ACTOR_ID, pngFile(root));
+  const { library } = original;
+  const version = (await actors.getActor(library.db, EXAMPLE_ACTOR_ID))!.latest.id;
+  await actors.uploadActorPicture(library, version, "candidate", pngFile(root));
+  await actors.uploadActorPicture(library, version, "reference", pngFile(root));
+  const own = await styles.addStyle(library.db, { name: "Ink", prompt: "Black ink" });
+  await styles.addStyleReference(library, own, pngFile(root));
+  await styles.saveStyleVersion(library.db, own);
+  const snapshot = (await styles.latestSnapshot(library.db, own))!;
+  await actors.setActorStyle(library, version, snapshot);
+  await projectStyle.setProjectStyle(original.workspace, library, snapshot);
   const zip = join(root, "export.zip");
   await exportProject(host, original, zip);
   const before = await dump(original);
+  // A reference photo of a real person stays in the studio library.
+  assert.equal(
+    (await original.workspace.db.select("SELECT * FROM candidate WHERE slot = 'reference'")).length,
+    0,
+  );
 
-  // Another computer: an empty actor library.
+  // Another computer: an empty studio library.
   const other = newHost(join(root, "other-app"));
   const imported = await importProject(other, zip, join(root, "other-projects"));
   assert.deepEqual(await dump(imported), before);
   const [actor] = await actors.listActors(imported.library.db);
   assert.equal(actor.name, "Actor_001");
-  assert.equal(actor.images.length, 1);
-  assert.ok(existsSync(join(imported.library.root, actor.images[0].path)));
+  const pictures = await actors.listActorPictures(imported.library.db, actor.latest.id);
+  assert.deepEqual(
+    pictures.map((p) => p.slot),
+    ["candidate"],
+  );
+  assert.ok(existsSync(join(imported.library.root, pictures[0].path)));
+  assert.ok(existsSync(join(imported.library.root, actor.latest.style!.references[0])));
+  const style = (await projectStyle.getProjectStyle(imported.workspace.db))!;
+  assert.ok(existsSync(join(imported.path, style.references[0])));
   for (const f of readdirSync(join(original.path, "assets", "images"))) {
     assert.ok(existsSync(join(imported.path, "assets", "images", f)));
   }
+});
+
+test("a change to an actor reaches the project's copy", async (t) => {
+  const { host, projects, root } = testEnv(t);
+  const open = await openProject(host, await createExampleProject(host, projects));
+  const { library, workspace } = open;
+  const version = (await actors.getActor(library.db, EXAMPLE_ACTOR_ID))!.latest.id;
+  await actors.uploadActorPicture(library, version, "closeup", pngFile(root));
+  await syncActors(workspace, library);
+  const [first] = await actors.listActorPictures(workspace.db, version);
+  assert.ok(existsSync(join(open.path, first.path)));
+  await actors.removeActorPicture(library, version, first.candidateId);
+  await actors.updateVersion(library.db, version, { face: "a new face" });
+  await syncActors(workspace, library);
+  assert.equal((await actors.listActors(workspace.db))[0].latest.face, "a new face");
+  assert.ok(!existsSync(join(open.path, first.path)));
+  assert.equal(
+    (await workspace.db.select("SELECT * FROM image WHERE path = ?", [first.path])).length,
+    0,
+  );
 });
 
 test("a deleted actor stays deleted, unless a project that has them is imported", async (t) => {

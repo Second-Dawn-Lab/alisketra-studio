@@ -7,6 +7,7 @@ import { getStory, setStory, updateEpisode } from "../../data/repo/episodes.ts";
 import { statusLabel } from "../../data/status.ts";
 import type { EpisodeOverview } from "../../data/types.ts";
 import { MINUTE_CHOICES, targetShots, targetWords, wordCount } from "../../data/wizard.ts";
+import { FieldName } from "../../components/Info.tsx";
 
 export function StoryTab({ episode }: { episode: EpisodeOverview }) {
   const { db, navigate, run } = useProject();
@@ -20,21 +21,25 @@ export function StoryTab({ episode }: { episode: EpisodeOverview }) {
 
   return (
     <div className="story-tab">
-      <DraftArea
-        className="reading reading--large story-tab__editor"
-        aria-label="Episode story"
-        saveKey={`story:${episode.id}`}
-        value={story}
-        save={(text) => setStory(db, episode.id, text)}
-        onInput={(e) => setTyped(wordCount(e.currentTarget.value))}
-        placeholder="What happens in this episode? Write it as a short story."
-        grow
-      />
+      <div className="story-tab__writing">
+        <FieldName hint="episode.story">Episode story</FieldName>
+        <DraftArea
+          className="reading reading--large story-tab__editor"
+          aria-label="Episode story"
+          saveKey={`story:${episode.id}`}
+          value={story}
+          save={(text) => setStory(db, episode.id, text)}
+          onInput={(e) => setTyped(wordCount(e.currentTarget.value))}
+          placeholder="What happens in this episode? Write it as a short story."
+          grow
+        />
+      </div>
       <aside className="panel brief">
         <h2>Episode brief</h2>
-        <label className="field">
-          <span className="field__label">In one or two sentences</span>
+        <div className="field">
+          <FieldName hint="episode.summary">In one or two sentences</FieldName>
           <DraftArea
+            aria-label="In one or two sentences"
             saveKey={`summary:${episode.id}`}
             value={episode.summary}
             save={(summary) => updateEpisode(db, episode.id, { summary })}
@@ -42,10 +47,11 @@ export function StoryTab({ episode }: { episode: EpisodeOverview }) {
             rows={3}
             grow
           />
-        </label>
-        <label className="field">
-          <span className="field__label">Length</span>
+        </div>
+        <div className="field">
+          <FieldName hint="episode.minutes">Length</FieldName>
           <select
+            aria-label="Length"
             className="dw-select"
             value={episode.targetMinutes}
             onChange={(e) => {
@@ -59,7 +65,7 @@ export function StoryTab({ episode }: { episode: EpisodeOverview }) {
               </option>
             ))}
           </select>
-        </label>
+        </div>
         <p className="muted">
           About {targetShots(episode.targetMinutes)} shots and {targetWords(episode.targetMinutes)}{" "}
           narration words.

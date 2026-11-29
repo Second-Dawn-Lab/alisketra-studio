@@ -2,6 +2,7 @@
 
 import type { Host, Workspace } from "../database.ts";
 import { getProject, insertEpisodeStatement, listEpisodes } from "../repo/episodes.ts";
+import { adoptLegacyStyle } from "../repo/projectStyle.ts";
 import {
   LIBRARY_MIGRATIONS,
   migrate,
@@ -24,9 +25,20 @@ export interface OpenProject {
   project: Project;
 }
 
-export async function openLibrary(host: Host): Promise<Workspace> {
-  const library = await host.library();
-  await migrate(library.db, LIBRARY_MIGRATIONS);
+const libraries = new WeakMap<Host, Promise<Workspace>>();
+
+/** The studio library, brought up to date. Asked for twice at once, it is upgraded only once. */
+export function openLibrary(host: Host): Promise<Workspace> {
+  let library = libraries.get(host);
+  if (!library) {
+    library = (async () => {
+      const workspace = await host.library();
+      await migrate(workspace.db, LIBRARY_MIGRATIONS, "library");
+      return workspace;
+    })();
+    libraries.set(host, library);
+    library.catch(() => libraries.delete(host));
+  }
   return library;
 }
 
@@ -131,8 +143,9 @@ export async function openProject(
   const workspace = await host.openWorkspace(path);
   try {
     await checkIsProject(workspace);
-    await migrate(workspace.db, PROJECT_MIGRATIONS);
+    await migrate(workspace.db, PROJECT_MIGRATIONS, "project");
     const project = await getProject(workspace.db);
+    await adoptLegacyStyle(workspace, library);
     await syncActors(workspace, library, { restoreDeleted: options.restoreDeletedActors });
     return { path: workspace.root, workspace, library, project };
   } catch (e) {

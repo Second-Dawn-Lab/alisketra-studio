@@ -1,0 +1,165 @@
+{
+  "id": "cutout",
+  "version": 1,
+  "description": "Takes the background away from a photo: the edit workflow, at the photo's own shape (about one megapixel), so that nothing of the person is cropped.",
+  "defaults": {
+    "loraStrength": 1,
+    "steps": 4,
+    "cfg": 1,
+    "sampler": "euler",
+    "scheduler": "simple",
+    "shift": 3.1
+  },
+  "graph": {
+    "unet": {
+      "class_type": "UnetLoaderGGUF",
+      "inputs": {
+        "unet_name": "$unet"
+      }
+    },
+    "clip": {
+      "class_type": "CLIPLoaderGGUF",
+      "inputs": {
+        "clip_name": "$clip",
+        "type": "qwen_image"
+      }
+    },
+    "vae": {
+      "class_type": "VAELoader",
+      "inputs": {
+        "vae_name": "$vae"
+      }
+    },
+    "lora": {
+      "class_type": "LoraLoaderModelOnly",
+      "inputs": {
+        "model": ["unet", 0],
+        "lora_name": "$lora",
+        "strength_model": "$loraStrength"
+      }
+    },
+    "shift": {
+      "class_type": "ModelSamplingAuraFlow",
+      "inputs": {
+        "model": ["lora", 0],
+        "shift": "$shift"
+      }
+    },
+    "cfgnorm": {
+      "class_type": "CFGNorm",
+      "inputs": {
+        "model": ["shift", 0],
+        "strength": 1
+      }
+    },
+    "load1": {
+      "class_type": "LoadImage",
+      "inputs": {
+        "image": "$frame"
+      }
+    },
+    "fit": {
+      "class_type": "ImageScaleToTotalPixels",
+      "inputs": {
+        "image": ["load1", 0],
+        "upscale_method": "lanczos",
+        "megapixels": 1,
+        "resolution_steps": 16
+      }
+    },
+    "frame_latent": {
+      "class_type": "VAEEncode",
+      "inputs": {
+        "pixels": ["fit", 0],
+        "vae": ["vae", 0]
+      }
+    },
+    "pos_text": {
+      "class_type": "TextEncodeQwenImageEditPlus",
+      "inputs": {
+        "clip": ["clip", 0],
+        "prompt": "$prompt",
+        "image1": ["fit", 0]
+      }
+    },
+    "pos_ref": {
+      "class_type": "ReferenceLatent",
+      "inputs": {
+        "conditioning": ["pos_text", 0],
+        "latent": ["frame_latent", 0]
+      }
+    },
+    "pos": {
+      "class_type": "FluxKontextMultiReferenceLatentMethod",
+      "inputs": {
+        "conditioning": ["pos_ref", 0],
+        "reference_latents_method": "index_timestep_zero"
+      }
+    },
+    "neg_text": {
+      "class_type": "TextEncodeQwenImageEditPlus",
+      "inputs": {
+        "clip": ["clip", 0],
+        "prompt": "",
+        "image1": ["fit", 0]
+      }
+    },
+    "neg_ref": {
+      "class_type": "ReferenceLatent",
+      "inputs": {
+        "conditioning": ["neg_text", 0],
+        "latent": ["frame_latent", 0]
+      }
+    },
+    "neg": {
+      "class_type": "FluxKontextMultiReferenceLatentMethod",
+      "inputs": {
+        "conditioning": ["neg_ref", 0],
+        "reference_latents_method": "index_timestep_zero"
+      }
+    },
+    "latent": {
+      "class_type": "EmptySD3LatentImage",
+      "inputs": {
+        "width": ["size", 0],
+        "height": ["size", 1],
+        "batch_size": 1
+      }
+    },
+    "sample": {
+      "class_type": "KSampler",
+      "inputs": {
+        "model": ["cfgnorm", 0],
+        "positive": ["pos", 0],
+        "negative": ["neg", 0],
+        "latent_image": ["latent", 0],
+        "seed": "$seed",
+        "steps": "$steps",
+        "cfg": "$cfg",
+        "sampler_name": "$sampler",
+        "scheduler": "$scheduler",
+        "denoise": 1
+      }
+    },
+    "decode": {
+      "class_type": "VAEDecode",
+      "inputs": {
+        "samples": ["sample", 0],
+        "vae": ["vae", 0]
+      }
+    },
+    "save": {
+      "class_type": "SaveImage",
+      "inputs": {
+        "images": ["decode", 0],
+        "filename_prefix": "$prefix"
+      }
+    },
+    "size": {
+      "class_type": "GetImageSize",
+      "inputs": {
+        "image": ["fit", 0]
+      }
+    }
+  }
+}

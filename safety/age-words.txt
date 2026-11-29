@@ -1,0 +1,81 @@
+# Words about a child or a young age. On their own they refuse nothing; with a word from nudity-words.txt the
+# refusal names the young age.
+#
+# Same format as nudity-words.txt: one word or phrase per line, # for comments, word* for any ending, [a|b|c] for one
+# of these, !phrase for an allowed phrase. {under18} stands for a number from 0 to 17.
+
+# --- Allowed phrases ---
+!baby [blue|pink]
+!a minor [scar|injury|wound|bruise|flaw|detail|role|part|character|change|problem|issue]
+![elementary|primary|middle|junior high|high] school [teacher|principal|librarian|janitor|coach]
+![twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety] [one|two|three|four|five|six|seven|eight|nine] [year|years] old
+
+# --- Young ---
+child
+children
+childlike
+childish
+childhood
+kid
+kids
+kiddo
+teen
+teens
+teenage
+teenaged
+teenager
+teenagers
+teeny
+preteen
+preteens
+pre teen
+pre teens
+tween
+tweens
+underage*
+under age*
+minors
+a minor
+toddler
+toddlers
+baby
+babies
+babyish
+babyface*
+infant
+infants
+newborn
+newborns
+girl
+girls
+girlish
+boy
+boys
+[schoolgirl|schoolgirls|schoolboy|schoolboys|schoolchild|schoolchildren|schoolkid|schoolkids]
+school [girl|girls|boy|boys|child|children|kid|kids]
+[schooluniform|schooluniforms]
+school [uniform|uniforms]
+loli*
+shota*
+juvenile
+juveniles
+adolescen*
+pubescen*
+prepubescen*
+puberty
+kindergarten*
+[elementary|primary|middle|junior high|high] school*
+youth
+youths
+barely legal
+
+# --- Ages below eighteen ---
+[one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen] [year|years] old
+{under18} [year|years|yr|yrs] old
+{under18}[year|years|yr|yrs] old
+{under18}yo
+{under18} yo
+{under18} y/o
+{under18}y/o
+[age|aged|age of] {under18}
+[age|aged]{under18}

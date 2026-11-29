@@ -13,6 +13,7 @@ import {
   PLATFORM_LABELS,
   wizardSummary,
 } from "../data/wizard.ts";
+import { FieldName, Info } from "../components/Info.tsx";
 
 export function Wizard() {
   const app = useApp();
@@ -39,9 +40,10 @@ export function Wizard() {
       <h1>New project</h1>
       <p className="muted">A name and three questions.</p>
       <form className="wizard" onSubmit={submit}>
-        <label className="field">
-          <span className="field__label">Name</span>
+        <div className="field">
+          <FieldName hint="project.name">Name</FieldName>
           <input
+            aria-label="Name"
             type="text"
             autoFocus
             value={name}
@@ -49,10 +51,12 @@ export function Wizard() {
             placeholder="Last Ride"
             onChange={(e) => setName(e.target.value)}
           />
-        </label>
+        </div>
 
         <fieldset>
-          <legend>1. What are you making?</legend>
+          <legend>
+            1. What are you making? <Info hint="project.kind" />
+          </legend>
           <Pills
             label="What are you making?"
             value={kind}
@@ -66,7 +70,9 @@ export function Wizard() {
           <div className="wizard__sizes">
             {hasSeasons(kind) && (
               <div>
-                <p className="muted">Episodes</p>
+                <p className="muted">
+                  Episodes <Info hint="project.episodes" />
+                </p>
                 <Pills
                   label="Episodes"
                   value={episodes}
@@ -76,7 +82,10 @@ export function Wizard() {
               </div>
             )}
             <div>
-              <p className="muted">{hasSeasons(kind) ? "Minutes per episode" : "Minutes"}</p>
+              <p className="muted">
+                {hasSeasons(kind) ? "Minutes per episode" : "Minutes"}{" "}
+                <Info hint="project.minutes" />
+              </p>
               <Pills
                 label="Minutes"
                 value={minutes}
@@ -88,7 +97,9 @@ export function Wizard() {
         </fieldset>
 
         <fieldset>
-          <legend>3. Where will it go?</legend>
+          <legend>
+            3. Where will it go? <Info hint="project.platform" />
+          </legend>
           <Pills
             label="Where will it go?"
             value={platform}

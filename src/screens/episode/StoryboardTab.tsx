@@ -29,7 +29,8 @@ import { Button } from "@seconddawn/ui";
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { useProject } from "../../app/context.ts";
 import { useQuery } from "../../app/hooks.ts";
-import { DraftInput, Empty, Picture } from "../../components/common.tsx";
+import { DraftInput, Empty, Picture, SourceBadge } from "../../components/common.tsx";
+import { sourcesByPath } from "../../data/repo/images.ts";
 import { listActors } from "../../data/repo/actors.ts";
 import { listCharacters } from "../../data/repo/characters.ts";
 import { listPlaces } from "../../data/repo/places.ts";
@@ -48,6 +49,7 @@ import { moveItem } from "../../data/util.ts";
 import { aspectRatio, narrationSeconds } from "../../data/wizard.ts";
 import { PlaceSelect } from "./PlaceSelect.tsx";
 import { ShotPanel } from "./ShotPanel.tsx";
+import { Info } from "../../components/Info.tsx";
 
 export const STATUS_TEXT: Record<ShotStatus, string> = {
   not_made: "Not made",
@@ -384,7 +386,9 @@ function SceneSection(props: {
           value={scene.title}
           save={props.onRename}
         />
+        <Info hint="scene.title" />
         <PlaceSelect places={props.places} value={scene.placeId} onChange={props.onPlace} />
+        <Info hint="scene.place" />
         <span className="muted scene-head__count">
           {scene.shots.length} {scene.shots.length === 1 ? "shot" : "shots"}
         </span>
@@ -459,11 +463,13 @@ function ShotCard(props: { shot: Shot; number: number; selected: boolean; onSele
 }
 
 function ShotFace({ shot, number }: { shot: Shot; number: number }) {
-  const { path } = useProject();
+  const { path, db } = useProject();
+  const { data: source } = useQuery(() => sourcesByPath(db), [db]);
   return (
     <>
       <span className="frame">
         {shot.imagePath ? <Picture root={path} path={shot.imagePath} alt="" /> : <span>Empty</span>}
+        {shot.imagePath && source && <SourceBadge text={source(shot.imagePath)} />}
       </span>
       <span className="shot-card__text">
         <strong>

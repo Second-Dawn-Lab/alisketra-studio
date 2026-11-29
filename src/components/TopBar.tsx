@@ -4,11 +4,12 @@ import { Button } from "@seconddawn/ui";
 import { useSyncExternalStore, type ReactNode } from "react";
 import { useApp } from "../app/context.ts";
 import { useQuery } from "../app/hooks.ts";
-import { isProjectRoute, type Route } from "../app/routes.ts";
+import { isLibraryRoute, isProjectRoute, type Route } from "../app/routes.ts";
 import { listEpisodes } from "../data/repo/episodes.ts";
 import { EPISODE_TABS } from "../data/status.ts";
 import { hasSeasons } from "../data/wizard.ts";
 import { Logo } from "./Logo.tsx";
+import { QueueButton, StatusDot } from "./Studio.tsx";
 
 interface Crumb {
   label: string;
@@ -23,6 +24,29 @@ function useCrumbs(): Crumb[] {
   );
   if (route.screen === "wizard") return [{ label: "New project" }];
   if (route.screen === "settings") return [{ label: "Settings" }];
+  if (isLibraryRoute(route)) {
+    const home: Crumb[] =
+      project === null
+        ? []
+        : [
+            {
+              label: project.project.name,
+              to: hasSeasons(project.project.kind) ? { screen: "season" } : undefined,
+            },
+          ];
+    const actors: Crumb = { label: "Actors", to: { screen: "actors" } };
+    const styles: Crumb = { label: "Styles", to: { screen: "styles" } };
+    switch (route.screen) {
+      case "actors":
+        return [...home, actors];
+      case "actor":
+        return [...home, actors, { label: "Actor" }];
+      case "styles":
+        return [...home, styles];
+      case "style":
+        return [...home, styles, { label: "Style" }];
+    }
+  }
   if (!isProjectRoute(route) || !project) return [];
   const seasons = hasSeasons(project.project.kind);
   const root: Crumb = {
@@ -38,6 +62,10 @@ function useCrumbs(): Crumb[] {
       return [root, { label: "Cast" }];
     case "places":
       return [root, { label: "Places" }];
+    case "props":
+      return [root, { label: "Props" }];
+    case "sandbox":
+      return [root, { label: "Sandbox" }];
     case "bible":
       return [root, { label: "Story bible" }];
     case "episode": {
@@ -70,7 +98,8 @@ function SaveIndicator() {
 export function TopBar() {
   const app = useApp();
   const crumbs = useCrumbs();
-  const inProject = isProjectRoute(app.route) && app.project !== null;
+  const inProject =
+    (isProjectRoute(app.route) || isLibraryRoute(app.route)) && app.project !== null;
 
   const crumb = (c: Crumb, i: number): ReactNode => (
     <li key={i}>
@@ -98,6 +127,8 @@ export function TopBar() {
       <nav aria-label="Breadcrumb" className="crumbs">
         <ol>{crumbs.map(crumb)}</ol>
       </nav>
+      <QueueButton />
+      <StatusDot />
       {inProject && (
         <>
           <SaveIndicator />

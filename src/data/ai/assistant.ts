@@ -50,10 +50,22 @@ export function quickActions(screen: AiScreen): string[] {
       return ["Outline the next episode", "Find plot holes"];
     case "season-story":
       return ["Sharpen the premise", "Create episode outlines"];
+    case "styles":
+      return ["Suggest a style"];
+    case "style":
+      return ["Sharpen the style prompt", "Suggest a palette"];
+    case "actors":
+      return ["Find missing characters"];
+    case "actor":
+      return ["Describe this actor", "Match the story"];
     case "cast":
       return ["Describe this cast", "Find missing characters"];
     case "places":
       return ["Add facts from the script", "Check place facts"];
+    case "props":
+      return ["List the props in the script"];
+    case "sandbox":
+      return ["Suggest something to try"];
     case "bible":
       return ["Find contradictions", "Add facts from the story"];
   }

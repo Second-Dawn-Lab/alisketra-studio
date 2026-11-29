@@ -63,6 +63,8 @@ export function Home() {
           </div>
         </div>
         <div className="page-header__actions">
+          <Button onClick={() => app.navigate({ screen: "actors" })}>Actors</Button>
+          <Button onClick={() => app.navigate({ screen: "styles" })}>Styles</Button>
           <Button onClick={() => void app.openProjectDialog()} disabled={app.busy}>
             Open project folder
           </Button>

@@ -29,6 +29,10 @@ export function openNodeDatabase(file: string): Database & { close(): void } {
         throw e;
       }
     },
+    async backup(fileName: string) {
+      const target = join(dirname(file), fileName);
+      if (!existsSync(target)) sqlite.prepare("VACUUM INTO ?").run(target);
+    },
     close: () => sqlite.close(),
   };
 }

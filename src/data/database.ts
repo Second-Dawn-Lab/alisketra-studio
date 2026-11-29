@@ -12,6 +12,8 @@ export interface Database {
   select<T = Record<string, SqlValue>>(sql: string, params?: SqlValue[]): Promise<T[]>;
   /** Runs all statements in one transaction: either all of them are applied or none. */
   batch(statements: Statement[]): Promise<void>;
+  /** Writes a copy of the database next to it under `fileName`; an existing file of that name is left alone. */
+  backup(fileName: string): Promise<void>;
 }
 
 /** Files next to a database. All paths are relative to the workspace folder and use "/". */

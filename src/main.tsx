@@ -11,6 +11,7 @@ import React from "react";
 import ReactDOM from "react-dom/client";
 import { App } from "./App.tsx";
 import { AppProvider } from "./app/AppProvider.tsx";
+import { StudioProvider } from "./app/StudioProvider.tsx";
 import { DEFAULT_SETTINGS } from "./data/settings.ts";
 import { settingsBackend } from "./platform/tauri.ts";
 
@@ -25,7 +26,9 @@ async function start() {
   root.render(
     <React.StrictMode>
       <AppProvider store={store} flushSettings={backend.flush}>
-        <App />
+        <StudioProvider>
+          <App />
+        </StudioProvider>
       </AppProvider>
     </React.StrictMode>,
   );

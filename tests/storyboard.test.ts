@@ -132,7 +132,7 @@ test("characters in a shot, and places that are deleted", async (t) => {
   assert.deepEqual((await board.listScenes(db, episode.id))[0].shots[0].characterIds, [character]);
 
   await places.deletePlace(open.workspace, place);
-  await characters.deleteCharacter(db, character);
+  await characters.deleteCharacter(open.workspace, character);
   const scene = (await board.listScenes(db, episode.id))[0];
   assert.equal(scene.placeId, null);
   assert.deepEqual(scene.shots[0].characterIds, []);

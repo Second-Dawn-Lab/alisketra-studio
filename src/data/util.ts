@@ -20,7 +20,6 @@ type OrderedTable =
   | "shot"
   | "place"
   | "place_image"
-  | "actor_image"
   | "character"
   | "bible_fact";
 

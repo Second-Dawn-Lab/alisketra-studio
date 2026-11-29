@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { notConnectedAssistant, quickActions } from "../src/data/ai/assistant.ts";
 import { getAiContext } from "../src/data/ai/context.ts";
-import { imageEngineFor, NO_IMAGE_ENGINE_MESSAGE } from "../src/data/engines/image.ts";
+import { SHOTS_COMING_MESSAGE } from "../src/data/engines/image.ts";
 import * as episodes from "../src/data/repo/episodes.ts";
 import * as board from "../src/data/repo/storyboard.ts";
 import { SaveQueue } from "../src/data/saveQueue.ts";
@@ -146,8 +146,7 @@ test("the stand-ins say that nothing is connected", async () => {
     context: { label: "", sections: [] },
   });
   assert.equal(reply.text, "AI not connected yet");
-  const result = await imageEngineFor("comfy").generate({} as never);
-  assert.deepEqual(result, { ok: false, message: NO_IMAGE_ENGINE_MESSAGE });
+  assert.equal(SHOTS_COMING_MESSAGE, "Coming in v0.3");
   for (const tab of ["story", "script", "storyboard", "voice", "preview"] as const) {
     const n = quickActions({ screen: "episode", episodeId: "x", tab }).length;
     assert.ok(n >= 2 && n <= 3);

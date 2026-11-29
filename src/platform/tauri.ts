@@ -20,6 +20,7 @@ import { IMAGE_EXTENSIONS } from "../data/util.ts";
 function database(root: string): Database {
   return {
     select: <T>(sql: string, params = []) => invoke<T[]>("db_select", { root, sql, params }),
+    backup: (fileName) => invoke("db_backup", { root, fileName }),
     batch: async (statements: Statement[]) => {
       if (statements.length === 0) return;
       await invoke("db_batch", {
@@ -123,6 +124,9 @@ export const pickProjectFolder = async (defaultPath: string): Promise<string | n
       defaultPath,
     }),
   );
+
+export const pickFile = async (title: string, extensions: string[]): Promise<string | null> =>
+  single(await open({ title, multiple: false, filters: [{ name: title, extensions }] }));
 
 export const pickFolder = async (title: string, defaultPath: string): Promise<string | null> =>
   single(await open({ title, directory: true, defaultPath }));

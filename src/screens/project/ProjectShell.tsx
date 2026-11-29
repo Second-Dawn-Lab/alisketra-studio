@@ -1,9 +1,14 @@
 // Inside a project: the left menu (always visible), the current screen and the side chat.
 
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useProject } from "../../app/context.ts";
 import { useQuery } from "../../app/hooks.ts";
-import { episodeRoute, type ProjectRoute } from "../../app/routes.ts";
+import {
+  episodeRoute,
+  isLibraryRoute,
+  type LibraryRoute,
+  type ProjectRoute,
+} from "../../app/routes.ts";
 import { Mascot } from "../../components/Mascot.tsx";
 import { listEpisodes } from "../../data/repo/episodes.ts";
 import { currentEpisode } from "../../data/status.ts";
@@ -15,18 +20,25 @@ import { EpisodePage } from "../episode/EpisodePage.tsx";
 import { Places } from "./Places.tsx";
 import { SeasonOverview } from "./SeasonOverview.tsx";
 import { SeasonStory } from "./SeasonStory.tsx";
+import { LibraryNav } from "../library/LibraryNav.tsx";
+import { LibraryScreen } from "../library/LibraryScreen.tsx";
+import { ProjectStyleDialog, useProjectStyle } from "./ProjectStyle.tsx";
+import { Props } from "./Props.tsx";
+import { Sandbox } from "./Sandbox.tsx";
 
-export function ProjectShell({ route }: { route: ProjectRoute }) {
+export function ProjectShell({ route }: { route: ProjectRoute | LibraryRoute }) {
   const { project, db, path, navigate, settings } = useProject();
   const { data: episodes } = useQuery(() => listEpisodes(db), [path]);
   const seasons = hasSeasons(project.kind);
   const scroller = useRef<HTMLDivElement>(null);
+  const style = useProjectStyle();
+  const [picking, setPicking] = useState(false);
 
   // "Episodes" returns to the episode last worked on.
   const lastEpisode = useRef<{ path: string; id: string } | null>(null);
   if (route.screen === "episode") lastEpisode.current = { path, id: route.episodeId };
 
-  const screenKey = `${path} ${route.screen} ${route.screen === "episode" ? `${route.episodeId} ${route.tab}` : ""}`;
+  const screenKey = `${path} ${JSON.stringify({ ...route, shotId: undefined })}`;
   useEffect(() => {
     scroller.current?.scrollTo(0, 0);
   }, [screenKey]);
@@ -57,6 +69,15 @@ export function ProjectShell({ route }: { route: ProjectRoute }) {
       <nav className="sidenav chrome" aria-label="Project">
         <div className="sidenav__title">{project.name}</div>
         <div className="sidenav__sub">{seasons ? "Season 1" : KIND_LABELS[project.kind]}</div>
+        <button
+          type="button"
+          className="sidenav__style"
+          title="The style this project is drawn in"
+          onClick={() => setPicking(true)}
+        >
+          Style: <strong>{style?.style?.name ?? "not chosen"}</strong>
+          {style?.newer && <span className="muted"> · update available</span>}
+        </button>
         {seasons ? (
           <>
             {item("Season overview", route.screen === "season", go({ screen: "season" }))}
@@ -70,10 +91,12 @@ export function ProjectShell({ route }: { route: ProjectRoute }) {
             openEpisodes,
           )
         )}
-        <div className="sidenav__group">LIBRARY</div>
         {item("Cast", route.screen === "cast", go({ screen: "cast" }))}
         {item("Places", route.screen === "places", go({ screen: "places" }))}
+        {item("Props", route.screen === "props", go({ screen: "props" }))}
+        {item("Sandbox", route.screen === "sandbox", go({ screen: "sandbox" }))}
         {item("Story bible", route.screen === "bible", go({ screen: "bible" }))}
+        <LibraryNav route={route} />
         <div className="sidenav__foot">
           <Mascot size={26} />
           <span>Everything saves as you go.</span>
@@ -86,10 +109,14 @@ export function ProjectShell({ route }: { route: ProjectRoute }) {
         {route.screen === "episode" && <EpisodePage key={route.episodeId} route={route} />}
         {route.screen === "cast" && <Cast />}
         {route.screen === "places" && <Places />}
+        {route.screen === "props" && <Props />}
+        {route.screen === "sandbox" && <Sandbox />}
         {route.screen === "bible" && <Bible />}
+        {isLibraryRoute(route) && <LibraryScreen route={route} />}
       </div>
 
       {settings.chatOpen && <ChatPanel route={route} />}
+      {picking && <ProjectStyleDialog onClose={() => setPicking(false)} />}
     </div>
   );
 }

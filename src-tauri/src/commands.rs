@@ -9,14 +9,17 @@ use std::sync::Mutex;
 use anyhow::{bail, Context};
 use serde::Serialize;
 use serde_json::{Map, Value};
+use tauri::ipc::Channel;
 use tauri::{AppHandle, Manager, State};
 
+use crate::comfy::{self, Address, Cancels, Failure};
+use crate::comfy_server::{Inspection, Server, Status};
 use crate::db::{Statement, Workspaces};
 use crate::open::{OpenRequest, OpenRequests};
 use crate::quit::Quit;
-use crate::{archive, paths};
+use crate::{archive, comfy_files, paths};
 
-const APP: &str = "alisketra-studio";
+pub const APP: &str = "alisketra-studio";
 
 #[derive(Default)]
 pub struct AppState {
@@ -130,6 +133,11 @@ pub fn db_select(
     params: Vec<Value>,
 ) -> CmdResult<Vec<Map<String, Value>>> {
     state.workspaces.select(&root, &sql, &params).map_err(show)
+}
+
+#[tauri::command(async)]
+pub fn db_backup(state: State<'_, AppState>, root: String, file_name: String) -> CmdResult<()> {
+    state.workspaces.backup(&root, &file_name).map_err(show)
 }
 
 #[tauri::command(async)]
@@ -288,4 +296,214 @@ pub fn quit_answer(quit: State<'_, Quit>) {
 pub fn quit_now(app: AppHandle, quit: State<'_, Quit>) {
     quit.allow();
     app.exit(0);
+}
+
+// --- ComfyUI ----------------------------------------------------------------
+// Requests wait for ComfyUI, some for minutes, so each runs on a thread that is allowed to wait.
+
+async fn waiting<T: Send + 'static>(
+    work: impl FnOnce() -> comfy::Result<T> + Send + 'static,
+) -> comfy::Result<T> {
+    tauri::async_runtime::spawn_blocking(work)
+        .await
+        .map_err(|e| Failure::failed(e.to_string()))?
+}
+
+#[tauri::command]
+pub async fn comfy_get(address: String, path: String) -> comfy::Result<Value> {
+    waiting(move || comfy::get(&Address::parse(&address)?, &path)).await
+}
+
+#[tauri::command]
+pub async fn comfy_post(address: String, path: String, body: Value) -> comfy::Result<Value> {
+    waiting(move || comfy::post(&Address::parse(&address)?, &path, &body)).await
+}
+
+/// Sends a picture of an open workspace to ComfyUI.
+#[tauri::command]
+pub async fn comfy_upload(
+    app: AppHandle,
+    address: String,
+    root: String,
+    path: String,
+    name: String,
+) -> comfy::Result<String> {
+    waiting(move || {
+        let state = app.state::<AppState>();
+        let file = state
+            .workspaces
+            .root(&root)
+            .and_then(|folder| paths::asset_file(&folder, &path))
+            .map_err(|e| Failure::failed(show(e)))?;
+        let bytes = fs::read(file)
+            .map_err(|_| Failure::failed("A reference picture is missing from the project."))?;
+        comfy::upload(&Address::parse(&address)?, &name, &bytes)
+    })
+    .await
+}
+
+#[tauri::command]
+pub async fn comfy_run(
+    app: AppHandle,
+    address: String,
+    graph: Value,
+    prompt_id: String,
+    on_event: Channel<comfy::Event>,
+) -> comfy::Result<Vec<comfy::Output>> {
+    waiting(move || {
+        let cancels = app.state::<Cancels>();
+        comfy::run(
+            &Address::parse(&address)?,
+            &graph,
+            &prompt_id,
+            &cancels,
+            |event| {
+                let _ = on_event.send(event);
+            },
+        )
+    })
+    .await
+}
+
+#[tauri::command]
+pub async fn comfy_cancel(app: AppHandle, address: String, prompt_id: String) -> comfy::Result<()> {
+    waiting(move || {
+        app.state::<Cancels>()
+            .cancel(&Address::parse(&address)?, &prompt_id);
+        Ok(())
+    })
+    .await
+}
+
+/// Fetches a finished picture into the assets of an open workspace.
+#[tauri::command]
+pub async fn comfy_download(
+    app: AppHandle,
+    address: String,
+    output: comfy::Output,
+    root: String,
+    target: String,
+) -> comfy::Result<()> {
+    waiting(move || {
+        let bytes = comfy::view(&Address::parse(&address)?, &output)?;
+        let state = app.state::<AppState>();
+        target_file(&state, &root, &target)
+            .and_then(|file| Ok(fs::write(file, bytes)?))
+            .map_err(|e| Failure::failed(show(e)))
+    })
+    .await
+}
+
+/// Removes the copy ComfyUI keeps of a picture that is safely in an open workspace (`root`, `path`). Only files the
+/// app made, with exactly that content. Returns whether one was removed.
+#[tauri::command]
+pub async fn comfy_discard(
+    app: AppHandle,
+    address: String,
+    folder: String,
+    file: comfy::Output,
+    root: String,
+    path: String,
+) -> comfy::Result<bool> {
+    waiting(move || {
+        let state = app.state::<AppState>();
+        let kept = state
+            .workspaces
+            .root(&root)
+            .and_then(|workspace| paths::asset_file(&workspace, &path))
+            .map_err(|e| Failure::failed(show(e)))?;
+        let kept = fs::read(kept).map_err(|e| Failure::failed(e.to_string()))?;
+        // ComfyUI says how it was started, which tells where its folders are.
+        let stats = comfy::get(&Address::parse(&address)?, "/system_stats")?;
+        let argv: Vec<String> = stats["system"]["argv"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter_map(|a| a.as_str().map(String::from))
+            .collect();
+        let folder = folder.trim();
+        let chosen = (!folder.is_empty()).then(|| Path::new(folder));
+        Ok(comfy_files::discard(&argv, chosen, &file, &kept))
+    })
+    .await
+}
+
+/// The extra_model_paths.yaml inside or next to a ComfyUI folder, if there is one.
+#[tauri::command(async)]
+pub fn comfy_find_model_paths(folder: String) -> Option<String> {
+    comfy_files::find_model_paths(Path::new(folder.trim()))
+        .and_then(|file| file.to_str().map(String::from))
+}
+
+#[tauri::command]
+pub async fn comfy_server_start(
+    app: AppHandle,
+    folder: String,
+    address: String,
+    model_paths: String,
+    options: String,
+) -> comfy::Result<()> {
+    waiting(move || {
+        app.state::<Server>().start(
+            Path::new(&folder),
+            &Address::parse(&address)?,
+            &model_paths,
+            &options,
+        )
+    })
+    .await
+}
+
+/// An empty ComfyUI folder means none is chosen.
+fn chosen(folder: &str) -> Option<&Path> {
+    let folder = folder.trim();
+    (!folder.is_empty()).then(|| Path::new(folder))
+}
+
+/// Ends the ComfyUI the app started, now or earlier. Returns whether there was one.
+#[tauri::command]
+pub async fn comfy_server_stop(
+    app: AppHandle,
+    folder: String,
+    address: String,
+) -> comfy::Result<bool> {
+    waiting(move || {
+        app.state::<Server>()
+            .stop(chosen(&folder), &Address::parse(&address)?)
+    })
+    .await
+}
+
+/// Ends another ComfyUI from the chosen folder that holds the port, after the user agreed.
+#[tauri::command]
+pub async fn comfy_server_stop_other(
+    app: AppHandle,
+    folder: String,
+    address: String,
+    pid: u32,
+) -> comfy::Result<()> {
+    waiting(move || {
+        app.state::<Server>()
+            .stop_other(Path::new(folder.trim()), &Address::parse(&address)?, pid)
+    })
+    .await
+}
+
+#[tauri::command]
+pub async fn comfy_server_inspect(
+    app: AppHandle,
+    folder: String,
+    address: String,
+) -> comfy::Result<Inspection> {
+    waiting(move || {
+        Ok(app
+            .state::<Server>()
+            .inspect(chosen(&folder), &Address::parse(&address)?))
+    })
+    .await
+}
+
+#[tauri::command]
+pub async fn comfy_server_status(app: AppHandle) -> comfy::Result<Status> {
+    waiting(move || Ok(app.state::<Server>().status())).await
 }

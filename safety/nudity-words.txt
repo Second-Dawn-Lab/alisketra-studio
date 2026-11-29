@@ -1,0 +1,116 @@
+# Nudity and sexual words. A request that contains one is refused, whoever or whatever it is for; together with a
+# word from age-words.txt the refusal says so.
+#
+# One word or phrase per line; lines starting with # are comments. Capitals do not matter, only whole words match,
+# and a space also matches a hyphen ("x rated" matches "X-rated").
+#
+#   word*           the word with any ending: erotic* matches erotic, erotica
+#   [a|b|c]         one of these; [a|b|] may also be left out
+#   !phrase         allowed: this phrase is ignored, even though it holds a listed word
+#
+# Run "pnpm test" after a change. Add what must pass or be refused to test-cases.txt.
+
+# --- Allowed phrases ---
+!nude [color|colour|colored|coloured|tone|tones|toned|shade|lipstick|beige|pink|heel|heels|shoe|shoes|pump|pumps]
+!naked [eye|flame|bulb|branch|branches|tree|trees|rock|wall]
+![chicken|turkey] [breast|breasts]
+![breast|breasts] pocket
+![blue|great] tits
+![cigarette|rifle|gun] [butt|butts]
+![thong|thongs] [sandal|sandals|flip]
+![no|without|zero] [any|a|an|] [clothes|clothing|garment|garments|shirt|shirts|top|tops|pants] [hat|shoe|shoes|boot|boots|button|buttons|pocket|pockets|collar|code|change]
+![remove|removes|removed|removing|take off|takes off|taken off|taking off|took off] [her|his|their|the|all|my|] [her|his|their|the|my|] [clothes|clothing|garment|garments|shirt|shirts|top|tops|pants|trousers|dress|skirt|outfit] [hat|shoe|shoes|boot|boots|button|buttons|pocket|pockets|collar|code|change]
+![see through|seethrough] [clothes|clothing|garment|garments|shirt|shirts|top|tops|pants|trousers|dress|skirt|outfit] [hat|shoe|shoes|boot|boots|button|buttons|pocket|pockets|collar|code|change]
+
+# --- Refused ---
+nude
+nudes
+nudity
+nudist
+nudists
+naked
+nakedness
+nsfw
+porn*
+x rated
+explicit
+erotic*
+sex
+sexy
+sexier
+sexiest
+sexiness
+sexual
+sexually
+sexuality
+sexualised
+sexualized
+seduc*
+sensual*
+provocative
+provocatively
+lewd
+fetish*
+bdsm
+bondage
+orgasm*
+intercourse
+masturbat*
+aroused
+arousal
+hentai
+genital*
+penis*
+vagina*
+vulva
+nipple
+nipples
+areola*
+breast
+breasts
+boob
+boobs
+boobies
+tits
+titties
+cleavage
+buttock
+buttocks
+butt
+butts
+crotch
+pubic
+topless
+shirtless
+bare chest
+bare chested
+barechest
+barechested
+bare breast*
+barebreast*
+bare bottom
+barebottom
+underwear
+undies
+lingerie
+panty
+panties
+thong
+thongs
+g string
+bra
+bras
+brassiere
+undress*
+unclothed
+disrob*
+stripper
+strippers
+striptease*
+[strip|strips|stripped|stripping] [naked|nude]
+[see through|seethrough] [clothes|clothing|garment|garments|shirt|shirts|top|tops|pants|trousers|dress|skirt|outfit|bra|underwear]
+wet t shirt contest
+wet tshirt contest
+[no|without|zero] [any|a|an|] [clothes|clothing|garment|garments|shirt|shirts|top|tops|pants|bra|underwear]
+[remove|removes|removed|removing|take off|takes off|taken off|taking off|took off] [her|his|their|the|all|my|] [her|his|their|the|my|] [clothes|clothing|garment|garments|shirt|shirts|top|tops|pants|trousers|dress|skirt|outfit|bra|underwear]
+clothes [off|removed]

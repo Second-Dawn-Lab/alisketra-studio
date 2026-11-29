@@ -2,6 +2,7 @@ import type { Database, Workspace } from "../database.ts";
 import type { ImageRef, Place } from "../types.ts";
 import { newId, nextPosition, orderedIds, positionStatements, updateStatement } from "../util.ts";
 import { importImage, removeUnreferenced } from "./assets.ts";
+import { imageRecord, imageStatement } from "./images.ts";
 
 export async function listPlaces(db: Database): Promise<Place[]> {
   const [places, images] = await Promise.all([
@@ -67,6 +68,7 @@ export async function addPlaceImage(
   const position = await nextPosition(ws.db, "place_image", "place_id = ?", [placeId]);
   try {
     await ws.db.batch([
+      imageStatement(imageRecord({ path, origin: "upload" })),
       {
         sql: "INSERT INTO place_image (id, place_id, path, position) VALUES (?, ?, ?, ?)",
         params: [newId(), placeId, path, position],

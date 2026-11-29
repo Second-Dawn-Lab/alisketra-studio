@@ -5,6 +5,8 @@ import { Pills } from "../components/common.tsx";
 import { PROJECT_SCHEMA_VERSION } from "../data/schema.ts";
 import { ARTIST_CHOICES, THEME_CHOICES, WRITER_CHOICES } from "../data/settings.ts";
 import { appInfo, pickFolder, type AppInfo } from "../platform/tauri.ts";
+import { ComfyPanel } from "./ComfyPanel.tsx";
+import { Info } from "../components/Info.tsx";
 
 export function Settings() {
   const app = useApp();
@@ -36,7 +38,9 @@ export function Settings() {
       </header>
 
       <section className="panel">
-        <h2>Theme</h2>
+        <h2>
+          Theme <Info hint="settings.theme" />
+        </h2>
         <Pills
           label="Theme"
           value={settings.theme}
@@ -47,7 +51,9 @@ export function Settings() {
       </section>
 
       <section className="panel">
-        <h2>Who writes?</h2>
+        <h2>
+          Who writes? <Info hint="settings.writer" />
+        </h2>
         <p className="muted">Your choice is saved. No writer is connected yet.</p>
         <RadioGroup
           name="writer"
@@ -58,9 +64,12 @@ export function Settings() {
       </section>
 
       <section className="panel">
-        <h2>Who draws?</h2>
+        <h2>
+          Who draws? <Info hint="settings.artist" />
+        </h2>
         <p className="muted">
-          Your choice is saved. No image engine is connected yet, so shots take uploaded images.
+          The usual choice. Next to every “Draw” button you can choose differently. Shots take
+          uploaded pictures until v0.3.
         </p>
         <RadioGroup
           name="artist"
@@ -68,11 +77,15 @@ export function Settings() {
           options={ARTIST_CHOICES.map((c) => ({ ...c }))}
           onChange={(artist) => patchSettings({ artist })}
         />
+        <h3>ComfyUI on this computer</h3>
+        <ComfyPanel />
       </section>
 
       <section className="panel">
         <div className="row row--between">
-          <span>Show advanced options</span>
+          <span>
+            Show advanced options <Info hint="settings.advanced" />
+          </span>
           <Switch
             label="Show advanced options"
             checked={settings.showAdvanced}
@@ -93,7 +106,7 @@ export function Settings() {
                 )}
               </div>
             </dd>
-            <dt>App data (settings, actor library)</dt>
+            <dt>App data (settings, studio library)</dt>
             <dd>
               <code>{info?.dataDir}</code>
             </dd>

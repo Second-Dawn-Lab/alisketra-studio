@@ -8,6 +8,7 @@ import { addFact, deleteFact, listFacts, updateFact } from "../../data/repo/bibl
 import { listEpisodes } from "../../data/repo/episodes.ts";
 import type { BibleFact } from "../../data/types.ts";
 import { hasSeasons } from "../../data/wizard.ts";
+import { Info } from "../../components/Info.tsx";
 
 export function Bible() {
   const { project, db, run, confirm } = useProject();
@@ -52,9 +53,17 @@ export function Bible() {
           <table className="bible">
             <thead>
               <tr>
-                <th>Fact</th>
-                <th>Who knows</th>
-                {seasons && <th>From episode</th>}
+                <th>
+                  Fact <Info hint="bible.fact" />
+                </th>
+                <th>
+                  Who knows <Info hint="bible.knownBy" />
+                </th>
+                {seasons && (
+                  <th>
+                    From episode <Info hint="bible.from" />
+                  </th>
+                )}
                 <th aria-label="Actions" />
               </tr>
             </thead>

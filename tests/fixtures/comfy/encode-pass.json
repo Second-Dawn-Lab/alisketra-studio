@@ -1,0 +1,108 @@
+{
+  "n176203ca5d77": {
+    "class_type": "LoadImage",
+    "inputs": {
+      "image": "one.png"
+    }
+  },
+  "n31dc6751655c": {
+    "class_type": "TextEncodeQwenImageEditPlus",
+    "inputs": {
+      "clip": ["nbebbe33a7316", 0],
+      "image1": ["n4829fd97f0a7", 0],
+      "image2": ["nf09c912e3e54", 0],
+      "prompt": "another",
+      "vae": ["n600daebe537d", 0]
+    }
+  },
+  "n3e07f773b719": {
+    "class_type": "LoadImage",
+    "inputs": {
+      "image": "two.png"
+    }
+  },
+  "n4829fd97f0a7": {
+    "class_type": "FluxKontextImageScale",
+    "inputs": {
+      "image": ["n176203ca5d77", 0]
+    }
+  },
+  "n600daebe537d": {
+    "class_type": "VAELoader",
+    "inputs": {
+      "vae_name": "qwen_image_vae.safetensors"
+    }
+  },
+  "n94a8fd38ad86": {
+    "class_type": "FluxKontextMultiReferenceLatentMethod",
+    "inputs": {
+      "conditioning": ["nf40ab8923b2a", 0],
+      "reference_latents_method": "index_timestep_zero"
+    }
+  },
+  "nbda8cb40da30": {
+    "class_type": "FluxKontextMultiReferenceLatentMethod",
+    "inputs": {
+      "conditioning": ["nfefddf68c43e", 0],
+      "reference_latents_method": "index_timestep_zero"
+    }
+  },
+  "nbebbe33a7316": {
+    "class_type": "CLIPLoaderGGUF",
+    "inputs": {
+      "clip_name": "Qwen2.5-VL-7B-Instruct-Q4_K_M.gguf",
+      "type": "qwen_image"
+    }
+  },
+  "ncbbf836bff15": {
+    "class_type": "FluxKontextMultiReferenceLatentMethod",
+    "inputs": {
+      "conditioning": ["n31dc6751655c", 0],
+      "reference_latents_method": "index_timestep_zero"
+    }
+  },
+  "nf09c912e3e54": {
+    "class_type": "FluxKontextImageScale",
+    "inputs": {
+      "image": ["n3e07f773b719", 0]
+    }
+  },
+  "nf40ab8923b2a": {
+    "class_type": "TextEncodeQwenImageEditPlus",
+    "inputs": {
+      "clip": ["nbebbe33a7316", 0],
+      "image1": ["n4829fd97f0a7", 0],
+      "image2": ["nf09c912e3e54", 0],
+      "prompt": "",
+      "vae": ["n600daebe537d", 0]
+    }
+  },
+  "nfefddf68c43e": {
+    "class_type": "TextEncodeQwenImageEditPlus",
+    "inputs": {
+      "clip": ["nbebbe33a7316", 0],
+      "image1": ["n4829fd97f0a7", 0],
+      "image2": ["nf09c912e3e54", 0],
+      "prompt": "a prompt",
+      "vae": ["n600daebe537d", 0]
+    }
+  },
+  "show_n94a8fd38ad86": {
+    "class_type": "PreviewAny",
+    "inputs": {
+      "source": ["n94a8fd38ad86", 0]
+    }
+  },
+  "show_nbda8cb40da30": {
+    "class_type": "PreviewAny",
+    "inputs": {
+      "source": ["nbda8cb40da30", 0]
+    }
+  },
+  "show_ncbbf836bff15": {
+    "class_type": "PreviewAny",
+    "inputs": {
+      "source": ["ncbbf836bff15", 0]
+    }
+  }
+}

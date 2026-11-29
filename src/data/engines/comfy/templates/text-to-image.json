@@ -1,0 +1,79 @@
+{
+  "id": "text-to-image",
+  "version": 1,
+  "description": "Qwen-Image-Edit-2511 (GGUF) drawing from words alone. Ported from the spike's scripts/workflows.py.",
+  "defaults": {
+    "loraStrength": 1,
+    "steps": 4,
+    "cfg": 1,
+    "sampler": "euler",
+    "scheduler": "simple",
+    "shift": 3.1
+  },
+  "graph": {
+    "unet": { "class_type": "UnetLoaderGGUF", "inputs": { "unet_name": "$unet" } },
+    "clip": {
+      "class_type": "CLIPLoaderGGUF",
+      "inputs": { "clip_name": "$clip", "type": "qwen_image" }
+    },
+    "vae": { "class_type": "VAELoader", "inputs": { "vae_name": "$vae" } },
+    "lora": {
+      "class_type": "LoraLoaderModelOnly",
+      "inputs": { "model": ["unet", 0], "lora_name": "$lora", "strength_model": "$loraStrength" }
+    },
+    "shift": {
+      "class_type": "ModelSamplingAuraFlow",
+      "inputs": { "model": ["lora", 0], "shift": "$shift" }
+    },
+    "cfgnorm": { "class_type": "CFGNorm", "inputs": { "model": ["shift", 0], "strength": 1 } },
+    "pos_text": {
+      "class_type": "TextEncodeQwenImageEditPlus",
+      "inputs": { "clip": ["clip", 0], "vae": ["vae", 0], "prompt": "$prompt" }
+    },
+    "pos": {
+      "class_type": "FluxKontextMultiReferenceLatentMethod",
+      "inputs": {
+        "conditioning": ["pos_text", 0],
+        "reference_latents_method": "index_timestep_zero"
+      }
+    },
+    "neg_text": {
+      "class_type": "TextEncodeQwenImageEditPlus",
+      "inputs": { "clip": ["clip", 0], "vae": ["vae", 0], "prompt": "" }
+    },
+    "neg": {
+      "class_type": "FluxKontextMultiReferenceLatentMethod",
+      "inputs": {
+        "conditioning": ["neg_text", 0],
+        "reference_latents_method": "index_timestep_zero"
+      }
+    },
+    "latent": {
+      "class_type": "EmptySD3LatentImage",
+      "inputs": { "width": "$width", "height": "$height", "batch_size": 1 }
+    },
+    "sample": {
+      "class_type": "KSampler",
+      "inputs": {
+        "model": ["cfgnorm", 0],
+        "positive": ["pos", 0],
+        "negative": ["neg", 0],
+        "latent_image": ["latent", 0],
+        "seed": "$seed",
+        "steps": "$steps",
+        "cfg": "$cfg",
+        "sampler_name": "$sampler",
+        "scheduler": "$scheduler",
+        "denoise": 1
+      }
+    },
+    "decode": {
+      "class_type": "VAEDecode",
+      "inputs": { "samples": ["sample", 0], "vae": ["vae", 0] }
+    },
+    "save": {
+      "class_type": "SaveImage",
+      "inputs": { "images": ["decode", 0], "filename_prefix": "$prefix" }
+    }
+  }
+}

@@ -30,7 +30,7 @@ export const ARTIST_CHOICES = [
   {
     value: "cloud",
     label: "Cloud image API",
-    description: "Generates images with an online service.",
+    description: "Generates images with an online service. Coming soon.",
   },
   { value: "upload", label: "I upload my own images", description: "No image generator." },
 ] as const;
@@ -39,7 +39,52 @@ export type ThemeChoice = (typeof THEME_CHOICES)[number]["value"];
 export type WriterChoice = (typeof WRITER_CHOICES)[number]["value"];
 export type ArtistChoice = (typeof ARTIST_CHOICES)[number]["value"];
 
+export interface ComfySettings {
+  /** A local address, "host:port". */
+  address: string;
+  /** The ComfyUI folder, so the app can start and stop it. Optional. */
+  folder: string;
+  /** An extra_model_paths.yaml passed on start. Optional. */
+  modelPathsFile: string;
+  /** Further options passed on start. */
+  startOptions: string;
+  unet: string;
+  clip: string;
+  vae: string;
+  /** Empty: no speed-up LoRA. */
+  lora: string;
+}
+
+/** The models of the spike this app grew from. */
+export const DEFAULT_COMFY: ComfySettings = {
+  address: "127.0.0.1:8188",
+  folder: "",
+  modelPathsFile: "",
+  startOptions: "--cache-lru 300",
+  unet: "qwen-image-edit-2511-Q4_K_M.gguf",
+  clip: "Qwen2.5-VL-7B-Instruct-Q4_K_M.gguf",
+  vae: "qwen_image_vae.safetensors",
+  lora: "Qwen-Image-Edit-2511-Lightning-4steps-V1.0-bf16.safetensors",
+};
+
+function sanitizeComfy(raw: unknown): ComfySettings {
+  const s = (raw && typeof raw === "object" ? raw : {}) as Partial<
+    Record<keyof ComfySettings, unknown>
+  >;
+  return Object.fromEntries(
+    Object.entries(DEFAULT_COMFY).map(([key, fallback]) => {
+      const value = s[key as keyof ComfySettings];
+      return [key, typeof value === "string" ? value : fallback];
+    }),
+  ) as unknown as ComfySettings;
+}
+
+export const IDLE_CHOICES = [1, 5, 15, 30, 0] as const;
+
 export interface AppSettings {
+  comfy: ComfySettings;
+  /** Minutes without drawing after which the app stops its ComfyUI to free memory; 0 for never. */
+  engineIdleMinutes: number;
   theme: ThemeChoice;
   writer: WriterChoice;
   artist: ArtistChoice;
@@ -51,6 +96,8 @@ export interface AppSettings {
 }
 
 export const DEFAULT_SETTINGS: AppSettings = {
+  comfy: DEFAULT_COMFY,
+  engineIdleMinutes: 5,
   theme: "dark",
   writer: "local",
   artist: "upload",
@@ -73,6 +120,11 @@ export function sanitizeSettings(raw: unknown): AppSettings {
   >;
   const d = DEFAULT_SETTINGS;
   return {
+    comfy: sanitizeComfy(s.comfy),
+    engineIdleMinutes:
+      typeof s.engineIdleMinutes === "number" && s.engineIdleMinutes >= 0
+        ? Math.min(s.engineIdleMinutes, 24 * 60)
+        : d.engineIdleMinutes,
     theme: oneOf(THEME_CHOICES, s.theme, d.theme),
     writer: oneOf(WRITER_CHOICES, s.writer, d.writer),
     artist: oneOf(ARTIST_CHOICES, s.artist, d.artist),

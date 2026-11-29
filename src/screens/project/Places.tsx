@@ -3,7 +3,15 @@
 import { Button } from "@seconddawn/ui";
 import { useProject } from "../../app/context.ts";
 import { useQuery } from "../../app/hooks.ts";
-import { DraftArea, DraftInput, Empty, PageHeader, Picture } from "../../components/common.tsx";
+import {
+  DraftArea,
+  DraftInput,
+  Empty,
+  PageHeader,
+  Picture,
+  SourceBadge,
+} from "../../components/common.tsx";
+import { sourcesByPath } from "../../data/repo/images.ts";
 import {
   addPlace,
   addPlaceImage,
@@ -14,11 +22,13 @@ import {
 } from "../../data/repo/places.ts";
 import type { Place } from "../../data/types.ts";
 import { pickImage } from "../../platform/tauri.ts";
+import { FieldName, Info } from "../../components/Info.tsx";
 
 export function Places() {
   const { db, workspace, path, run, confirm } = useProject();
   const { data: places } = useQuery(() => listPlaces(db), [db]);
-  if (!places) return null;
+  const { data: source } = useQuery(() => sourcesByPath(db), [db]);
+  if (!places || !source) return null;
 
   const add = () => void run(() => addPlace(db));
 
@@ -75,6 +85,7 @@ export function Places() {
             {place.images.map((image) => (
               <figure key={image.id}>
                 <Picture root={path} path={image.path} alt={`${place.name}, reference`} />
+                <SourceBadge text={source(image.path)} />
                 <button
                   type="button"
                   aria-label="Remove picture"
@@ -92,19 +103,23 @@ export function Places() {
             </button>
           </div>
           <div className="place__text">
-            <DraftInput
-              className="title-input"
-              aria-label="Place name"
-              saveKey={`place-name:${place.id}`}
-              value={place.name}
-              save={(name) => updatePlace(db, place.id, { name })}
-            />
+            <div className="row">
+              <DraftInput
+                className="title-input"
+                aria-label="Place name"
+                saveKey={`place-name:${place.id}`}
+                value={place.name}
+                save={(name) => updatePlace(db, place.id, { name })}
+              />
+              <Info hint="place.name" />
+            </div>
             <p className="muted">
               Used in {place.shotCount} {place.shotCount === 1 ? "shot" : "shots"}
             </p>
-            <label className="field">
-              <span className="field__label">Fixed facts, one per line</span>
+            <div className="field">
+              <FieldName hint="place.facts">Fixed facts, one per line</FieldName>
               <DraftArea
+                aria-label="Fixed facts, one per line"
                 className="reading"
                 saveKey={`place-facts:${place.id}`}
                 value={place.facts}
@@ -113,7 +128,7 @@ export function Places() {
                 rows={4}
                 grow
               />
-            </label>
+            </div>
             <button
               type="button"
               className="link-button danger-text"

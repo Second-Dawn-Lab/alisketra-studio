@@ -15,6 +15,7 @@ import {
 import type { EpisodeOverview, ScriptScene } from "../../data/types.ts";
 import { wordCount } from "../../data/wizard.ts";
 import { PlaceSelect } from "./PlaceSelect.tsx";
+import { FieldName, Info } from "../../components/Info.tsx";
 
 export function ScriptTab({ episode }: { episode: EpisodeOverview }) {
   const { db, navigate, run, confirm } = useProject();
@@ -73,11 +74,13 @@ export function ScriptTab({ episode }: { episode: EpisodeOverview }) {
               value={scene.title}
               save={(title) => updateScriptScene(db, scene.id, { title })}
             />
+            <Info hint="script.title" />
             <PlaceSelect
               places={places}
               value={scene.placeId}
               onChange={(placeId) => void run(() => updateScriptScene(db, scene.id, { placeId }))}
             />
+            <Info hint="script.place" />
             <button
               type="button"
               className="small-button"
@@ -104,6 +107,7 @@ export function ScriptTab({ episode }: { episode: EpisodeOverview }) {
               Delete
             </button>
           </div>
+          <FieldName hint="script.lines">Narration</FieldName>
           <DraftArea
             className="reading"
             aria-label={`Narration lines of scene ${i + 1}`}

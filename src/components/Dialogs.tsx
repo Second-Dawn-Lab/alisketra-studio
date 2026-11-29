@@ -3,6 +3,7 @@
 import { Button, Dialog, RadioGroup } from "@seconddawn/ui";
 import { useState } from "react";
 import { DEFAULT_EXPORT_FORMAT, EXPORT_FORMATS, type ExportFormat } from "../data/exportFormats.ts";
+import { Info } from "./Info.tsx";
 
 export interface Choice {
   value: string;
@@ -66,7 +67,9 @@ export function ExportDialog(props: {
         </>
       }
     >
-      <p>Both hold the whole project, with its pictures and cast.</p>
+      <p>
+        Both hold the whole project, with its pictures and cast. <Info hint="export.format" />
+      </p>
       <RadioGroup
         name="export-format"
         value={format}

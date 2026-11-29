@@ -1,5 +1,8 @@
 // The data model. Plain types shared by the app, the tests and (later) an MCP server.
 
+import type { Identity, Outfit } from "./identity.ts";
+import type { StyleSnapshot } from "./repo/styles.ts";
+
 export const PROJECT_KINDS = ["series", "short", "reel", "documentary", "movie"] as const;
 export type ProjectKind = (typeof PROJECT_KINDS)[number];
 
@@ -94,18 +97,59 @@ export interface ImageRef {
   path: string;
 }
 
-/** Actors are global: they live in the app's library and can be reused across projects. */
+/**
+ * How a photo is used: for a new person inspired by it, for the same person described anew, or to turn the photographed
+ * person into the actor.
+ */
+export type ReferenceMode = "inspiration" | "likeness" | "transform";
+
+/** How close "Transform my photo" stays to the person. */
+export type Likeness = "close" | "stylised";
+
+/** One version of an actor. A draft is worked on; an approved version never changes. */
+export interface ActorVersion extends Identity {
+  id: string;
+  actorId: string;
+  number: number;
+  status: "draft" | "approved";
+  /** The actor's own look. */
+  style: StyleSnapshot | null;
+  referenceMode: ReferenceMode;
+  likeness: Likeness;
+  /** What the actor wears in the photoshoot. */
+  outfit: Outfit;
+  /** The words of a custom outfit. */
+  outfitText: string;
+  createdAt: string;
+  approvedAt: string | null;
+}
+
+/** Actors are global: they live in the studio library and can be reused across projects. */
 export interface Actor {
   id: string;
   name: string;
   notes: string;
-  images: ImageRef[];
+  /** The picture the user chose to show for the actor. */
+  coverImageId: string | null;
+  /** The cover to show: the chosen one, else the best picture there is. */
+  coverPath: string | null;
+  /** Made from a real photo: marked for good, with further limits on what may be drawn. */
+  fromPhoto: boolean;
+  /** Was once saved with an age below eighteen, in an earlier version of the app. */
+  wasMinor: boolean;
+  latest: ActorVersion;
+  /** The newest approved version, if there is one. */
+  approved: ActorVersion | null;
 }
 
 export interface Character {
   id: string;
   name: string;
   actorId: string | null;
+  /** The default outfit in this story. */
+  wardrobe: string;
+  /** The approved costume picture in this project. */
+  costumePath: string | null;
 }
 
 export interface Place {

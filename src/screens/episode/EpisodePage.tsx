@@ -12,6 +12,7 @@ import { Placeholder } from "./Placeholders.tsx";
 import { ScriptTab } from "./ScriptTab.tsx";
 import { StoryboardTab } from "./StoryboardTab.tsx";
 import { StoryTab } from "./StoryTab.tsx";
+import { Info } from "../../components/Info.tsx";
 
 export type EpisodeRoute = Extract<ProjectRoute, { screen: "episode" }>;
 
@@ -51,6 +52,7 @@ export function EpisodePage({ route }: { route: EpisodeRoute }) {
               save={(title) => updateEpisode(db, episode.id, { title })}
             />
           </label>
+          <Info hint="episode.title" />
           <Button onClick={() => void run(() => setDone(db, episode.id, !done))}>
             {done ? "Reopen" : "Mark as done"}
           </Button>

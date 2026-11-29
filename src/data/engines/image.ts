@@ -1,32 +1,91 @@
-// The seam for image engines (ComfyUI, a cloud API). v0.1 has none; "Upload" is the only way to give a shot a picture.
-// A real engine writes its result into the project's assets folder and calls uploadShotImage with that file.
+// The seam for image engines. ComfyUI is the first (engines/comfy), a fake one serves the tests (engines/fake.ts);
+// cloud or upload-only engines fit behind the same interface.
 
-import type { ArtistChoice } from "../settings.ts";
-import type { Place, Shot } from "../types.ts";
+/**
+ * What a picture is made from: words only; words with pictures of the thing to draw; a change to one picture; words
+ * with pictures that only show the drawing style; or a photo whose background is taken away (at its own shape).
+ */
+export type ImageKind = "text-to-image" | "sheet" | "edit" | "style" | "cutout";
 
-export interface ShotImageRequest {
-  shot: Shot;
-  place: Place | null;
-  /** Reference pictures, relative to the project folder. */
-  references: string[];
+/** A picture inside a workspace (a project folder or the actor library). */
+export interface ImageSource {
+  root: string;
+  /** Relative to the workspace, "assets/…". */
+  path: string;
 }
 
-export type ShotImageResult = { ok: true; imageFile: string } | { ok: false; message: string };
+export interface ImageRequest {
+  kind: ImageKind;
+  prompt: string;
+  seed: number;
+  width: number;
+  height: number;
+  /** Reference pictures; for "edit" the first one is the picture being changed. */
+  references: ImageSource[];
+}
+
+/** What is stored with every generated picture. */
+export interface ImageMetadata {
+  prompt: string;
+  seed: number;
+  /** Which engine drew it ("comfyui"). */
+  engine: string;
+  /** The model's name as people know it, for the badge on the picture. */
+  modelLabel: string;
+  /** The exact model files. */
+  model: string;
+  workflow: ImageKind;
+  workflowVersion: number;
+  references: string[];
+  seconds: number;
+}
+
+export interface RunContext {
+  signal: AbortSignal;
+  /** `fraction` is 0 to 1, or `null` while it cannot be told. */
+  progress(fraction: number | null, note: string): void;
+}
 
 export interface ImageEngine {
-  generate(request: ShotImageRequest): Promise<ShotImageResult>;
-  fix(request: ShotImageRequest, instruction: string): Promise<ShotImageResult>;
+  /** Called once before a batch, for work its pictures share (reading all prompts while the text model is loaded). */
+  prepare(requests: ImageRequest[], context: RunContext): Promise<void>;
+  /** Draws one picture into `target`. */
+  generate(request: ImageRequest, target: ImageSource, context: RunContext): Promise<ImageMetadata>;
+  /** Frees the models' memory after a batch. */
+  release(): Promise<void>;
 }
 
-export const NO_IMAGE_ENGINE_MESSAGE = "Coming soon: connect an image engine in Settings";
+export type ProblemKind =
+  /** The engine does not answer (not started, stopped, wrong address). */
+  | "unreachable"
+  /** A model or custom node is not installed. */
+  | "missing"
+  /** It ran out of memory. */
+  | "memory"
+  /** Anything else that went wrong while drawing. */
+  | "failed"
+  | "cancelled";
 
-const notConnected: ImageEngine = {
-  generate: async () => ({ ok: false, message: NO_IMAGE_ENGINE_MESSAGE }),
-  fix: async () => ({ ok: false, message: NO_IMAGE_ENGINE_MESSAGE }),
-};
+/** An error whose message is a sentence for the user. Technical detail never reaches the screen. */
+export class EngineError extends Error {
+  kind: ProblemKind;
+  detail: string;
+  /** Trying again by itself is pointless: the user has to do or allow something. */
+  needsUser = false;
+  /** Another ComfyUI that holds the port; with the user's agreement it can be ended. */
+  blockedPid?: number;
 
-/** The engine for the "Who draws?" setting. Return a real one here once it exists. */
-export function imageEngineFor(choice: ArtistChoice): ImageEngine {
-  void choice;
-  return notConnected;
+  constructor(kind: ProblemKind, message: string, detail = "") {
+    super(message);
+    this.name = "EngineError";
+    this.kind = kind;
+    this.detail = detail;
+  }
 }
+
+export const cancelled = () => new EngineError("cancelled", "Cancelled.");
+
+// --- Storyboard shots -------------------------------------------------------
+
+/** Shot pictures are generated from v0.3 on; until then "Upload" is the only way to give a shot a picture. */
+export const SHOTS_COMING_MESSAGE = "Coming in v0.3";

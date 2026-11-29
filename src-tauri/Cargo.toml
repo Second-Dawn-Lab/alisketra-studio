@@ -26,3 +26,6 @@ rusqlite = { version = "0.37", features = ["bundled"] }
 # Project export and import.
 zip = { version = "2", default-features = false, features = ["deflate"] }
 percent-encoding = "2"
+# Talking to ComfyUI on this computer: plain HTTP (no TLS) and its progress websocket.
+ureq = { version = "3", default-features = false }
+tungstenite = { version = "0.30", default-features = false, features = ["handshake"] }
